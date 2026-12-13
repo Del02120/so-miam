@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang=fr>
+<head>
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<title>So’Miam</title>
+<link rel="stylesheet" href="css/style.css"></head>
+<body>
+
+
+<div id="login">
+<i style="--w:21%;--r:390/140;background-image:url(images/logo.png);--s:100%;--p:center"></i>
+<h1>Bienvenue dans So’Miam</h1>
+<p>Connecte-toi avec ton compte Mon essentiel.</p>
+<form id="signin">
+<label>Adresse e-mail<input id="mail" type="email" autocomplete="username" required></label>
+<label>Mot de passe<input id="pass" type="password" autocomplete="current-password" required></label>
+<button class="green">Me connecter</button></form>
+<p id="msg" role="status"></p></div>
+<div hidden id="home">
+<header>
+<i style="--w:21%;--r:390/140;background-image:url(images/logo.png);--s:100%;--p:center"></i>
+<button id="edit">⚙ Réglages</button></header>
+<h1 id="hello"></h1>
+<p id="date"></p>
+<main>
+<div>
+<section>
+<div>
+<h2>Mon rendez-vous du dimanche</h2>
+<button disabled>Préparer mes courses →</button></div>
+<i style="--w:43%;--r:416/390;background-image:url(images/panier.png);--s:100%;--p:center"></i></section>
+<nav>
+<button disabled>Mes menus <i style="--w:49%;--r:245/190;background-image:url(images/menus.png);--s:100%;--p:center"></i></button>
+<button disabled>Tableau familial <i style="--w:48%;--r:215/181;background-image:url(images/tableau.png);--s:100%;--p:center"></i></button>
+<button disabled>Je reçois <i style="--w:53%;--r:263/225;background-image:url(images/invitation.png);--s:100%;--p:center"></i></button>
+<button disabled>Mes courses <i style="--w:48%;--r:210/207;background-image:url(images/courses.png);--s:100%;--p:center"></i></button></nav></div>
+<aside>
+<h2>Mes recettes</h2>
+<article>
+<button disabled>
+<i style="--w:48%;--r:396/350;background-image:url(images/risotto.png);--s:100%;--p:center"></i> Risotto poulet-chorizo</button>
+<button disabled>
+<i style="--w:48%;--r:403/350;background-image:url(images/gateau.png);--s:100%;--p:center"></i> Gâteau double chocolat</button></article></aside></main>
+<footer>
+<p>Premier aperçu · Réglages et profils familiaux disponibles.</p>
+<button id="exit">Me déconnecter</button></footer></div>
+<dialog id="prefs">
+<header>
+<h2>Mes réglages</h2>
+<button id="close">Fermer</button></header>
+<form id="settings">
+<label>Mon prénom<input id="first" maxlength="60" required></label>
+<label>Jour des courses<select id="day"></select></label>
+<button class="green">Enregistrer</button></form>
+<p id="result" role="status"></p>
+<button id="family">Ma famille →</button></dialog>
+
+<dialog id="panel">
+<header>
+<h2>Ma famille</h2>
+<button id="back">Retour</button></header>
+<p>Ouvre un prénom pour adapter sa semaine type. Ces profils restent privés et ne créent aucun compte.</p>
+<div id="people"></div>
+<button id="plus">＋ Ajouter un profil</button>
+<div id="bar">
+<p id="notice" role="status"></p>
+<button class="green" id="saveAll">Enregistrer les profils</button></div></dialog>
+<script src="js/config.js"></script>
+<script src="js/supabase.js"></script>
+<script src="js/accueil.js"></script>
+<script src="js/connexion.js"></script>
+<script src="js/reglages.js"></script>
+<script src="js/famille.js"></script>
+</body></html>
