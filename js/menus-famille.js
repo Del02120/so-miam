@@ -52,7 +52,7 @@ $('myMenus').onclick=()=>{
 };
 const cycles=()=>read('menu_cycles','menu_type=eq.familial&active=eq.true');
 function openFamily(showPresence){
- if(!dlg.open)dlg.showModal();inside=false;title.textContent='Menu familial';area.replaceChildren();
+ if(!dlg.open)dlg.showModal();inside=false;title.textContent='Menu familial · V4';area.replaceChildren();
  run(async()=>{
  const found=await cycles();if(!found.length)return importer();
  if(found.length!==1||found[0].weeks_count!==4)throw Error('Cycle à vérifier.');
@@ -92,7 +92,13 @@ async function load(target){
  profiles=p;templates=t;overrides=e;presences=a;monday=target;offset=n;draw()
 }
 const match=(v,i)=>v.meal_date===when(i)&&v.meal_type===slot(i);
-const usual=(p,i)=>p.usual_presence?.[(Math.floor(i/2)+1)+'_'+slot(i)]||'variable';
+// Maison indique le lieu. Le profil détermine le repas habituel.
+function usual(p,i){
+ const location=p.usual_presence?.[(Math.floor(i/2)+1)+'_'+slot(i)]||'variable';
+ return p.personal_menu && location==='present' ? 'menu_personnel' : location;
+}
+// Un choix explicite pour une date reste prioritaire.
+const mealLabel=k=>k==='present'?'Repas familial':states[k];
 const specific=(p,i)=>presences.find(v=>v.profile_id===p.id&&match(v,i));
 const status=(p,i)=>specific(p,i)?.status||usual(p,i);
 const norm=s=>String(s).trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -106,8 +112,8 @@ function presence(){
  el(box,'b',i%2?'Dîner':'Déjeuner');
  for(const p of profiles){
  const line=el(box,'label',p.name),s=el(line,'select');
- s.add(new Option('Habituel · '+states[usual(p,i)],''));
- for(const [k,v] of Object.entries(states))s.add(new Option(v,k));
+ s.add(new Option('Habituel · '+mealLabel(usual(p,i)),''));
+ for(const [k,v] of Object.entries(states))s.add(new Option(mealLabel(k),k));
  const current=()=>specific(p,i)?.status||'';s.value=current();
  s.onchange=()=>run(async()=>{
  const old=specific(p,i);
@@ -148,6 +154,13 @@ function editMeal(i){
 function describe(i,meal){
  const present=profiles.filter(p=>status(p,i)==='present'),unknown=profiles.filter(p=>status(p,i)==='variable');
  const names=ps=>ps.map(p=>p.name).join(', ');
+ const solo=profiles.filter(p=>status(p,i)==='menu_personnel');
+ const personalNote=solo.length?'Menu personnel · '+names(solo):'';
+ if(!present.length)return {
+   lines:[],who:personalNote||'Aucun repas familial confirmé',
+   pending:unknown.length?'À préciser · '+names(unknown):'',
+   note:solo.length?'Aucun repas familial à préparer pour le moment.':''
+ };
  const lines=[],snack=meal.ingredients.some(a=>a.heading);
  for(const a of meal.ingredients){
  if(a.for&&present.length){const eaters=present.filter(p=>a.for.some(n=>same(p,n)));if(eaters.length)lines.push(a.text+' · '+names(eaters))}
@@ -165,21 +178,35 @@ function describe(i,meal){
  if(!group.has(dessert))group.set(dessert,[]);group.get(dessert).push(p)
  }
  for(const [d,ps] of group)lines.push(d+' · '+names(ps));
- return {lines,who:present.length?names(present):'Repas prévu si présence',pending:unknown.length?'À préciser · '+names(unknown):''}
+ return {lines,who:'Repas familial · '+names(present),note:personalNote,pending:unknown.length?'À préciser · '+names(unknown):''}
 }
 function draw(){
- inside=false;title.textContent='Menu familial';clear('Semaine '+(offset+1)+' sur 4');
+ inside=false;title.textContent='Menu familial · V4';clear('Semaine '+(offset+1)+' sur 4');
  const bar=row(area);btn(bar,'‹',()=>run(()=>load(plus(monday,-7)))).disabled=monday<=cycle.start_date;
  el(bar,'strong',label(monday)+' – '+label(plus(monday,6)));btn(bar,'›',()=>run(()=>load(plus(monday,7))));
  btn(bar,'Présences',presence);
+ if(!profiles.some(p=>p.personal_menu))el(area,'p','Aucun profil actif avec menu personnel enregistré. Vérifie Ma famille puis Enregistrer les profils.');
  for(let j=0;j<7;j++){
  const day=el(area,'details');day.open=j===openedDay;el(day,'summary',days[j]+' · '+label(plus(monday,j))).onclick=()=>openedDay=j;
  const pair=el(day,'div');pair.className='pair';
  for(const i of [j*2,j*2+1]){
  const card=el(pair,'div');card.className='fmcard';const {meal,ex}=getMeal(i),data=describe(i,meal);
- const h=row(card);el(h,'h3',i%2?'Dîner':'Déjeuner');btn(h,'✎ Modifier',()=>editMeal(i));
- el(card,'b',data.who);if(data.pending)el(card,'p',data.pending);
- const ul=el(card,'ul');data.lines.forEach(s=>el(ul,'li',s));
+ const h=row(card);el(h,'h3',i%2?'Dîner':'Déjeuner');btn(h,data.lines.length?'✎ Modifier':'Voir le plat prévu',()=>editMeal(i));
+ el(card,'b',data.who);
+ for(const person of profiles){
+ if(person.personal_menu && specific(person,i)?.status==='present'){
+ el(card,'p',person.name+' · Repas familial choisi pour cette date.');
+ btn(card,'Reprendre mon menu personnel',()=>{
+ if(!confirm('Revenir au menu personnel pour ce repas uniquement ?'))return;
+ openedDay=j;run(async()=>{
+ await put('presence','profile_id,meal_date,meal_type',[{user_id:uid(),profile_id:person.id,meal_date:when(i),meal_type:slot(i),status:'menu_personnel'}]);
+ await load(monday);
+ });
+ });
+ }
+ }
+ if(data.note)el(card,'p',data.note);if(data.pending)el(card,'p',data.pending);
+ if(data.lines.length){const ul=el(card,'ul');data.lines.forEach(s=>el(ul,'li',s));}
  if(ex)btn(card,'Rétablir le repas type',()=>{if(confirm('Rétablir le repas habituel ?'))run(async()=>{
  await request(prefix+'menu_exceptions?id=eq.'+ex.id+'&user_id=eq.'+uid()+'&menu_type=eq.familial','DELETE');openedDay=j;await load(monday)
  })})
