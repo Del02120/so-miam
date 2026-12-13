@@ -17,8 +17,43 @@ element(document.head,'style',`
 #privateMenu select{max-width:100%;margin:4px 0;background:#fce8dd}
 #privateMenu label{display:flex;align-items:center;gap:9px;padding:5px 0}
 #privateMenu input[type=checkbox]{width:21px;height:21px;flex:none}
+#privateMenu{width:min(97vw,1140px);padding:clamp(12px,2.2vw,30px);color:#203e2a;background:#fffaf1}
+#privateMenu>header{display:grid;grid-template-columns:1fr auto 1fr}
+#privateMenu>header>div{grid-column:2;text-align:center}
+#privateMenu h2{font-size:clamp(23px,3vw,34px);letter-spacing:-.7px}
+#privateMenu #leaveMenu{justify-self:end}
+#infoMenu:empty{display:none}
+#privateMenu .weekNav{display:flex;align-items:center;text-align:center;justify-content:space-between;max-width:620px;margin:16px auto 10px;background:#dce5c8;border-radius:28px}
+#privateMenu .weekNav button{background:transparent;font:32px/1 system-ui;padding:4px;width:50px;flex:none}
+#privateMenu .menuActions{justify-content:center;gap:10px;margin-bottom:20px}
+#privateMenu .menuActions button:last-child{background:#ffcfb5}
+#privateMenu details{border:1px solid #ecdfcd;background:#fffefb;box-shadow:0 3px 9px #60411e08}
+#privateMenu summary{font-size:19px}
+#privateMenu .threeMeals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}
+#privateMenu .plate{display:flex;flex-direction:column;padding:14px;border-radius:16px;background:#fff1ca;overflow-wrap:anywhere;line-height:1.45}
+#privateMenu .plate:nth-child(2){background:#e8efd9}
+#privateMenu .plate:nth-child(3){background:#fce4dd}
+#privateMenu .mealTitle{display:flex;align-items:center;justify-content:space-between;font-size:19px}
+#privateMenu .mealTitle button{background:transparent;width:44px;padding:8px;display:grid;place-items:center}
+#privateMenu ul{margin:2px 0 12px;padding-left:20px}
+#privateMenu li{margin:4px 0}
+#privateMenu li::marker{color:#738955}
+#privateMenu li.optional{list-style:none;font-size:.92em;font-style:italic;margin-left:-18px}
+#privateMenu li select{width:100%;background:#ffffffcf;font-size:16px;padding:8px}
+#privateMenu li small{display:block;color:#46573f}
+#privateMenu .restore{margin-top:auto;align-self:start;padding:9px 12px;font-size:14px}
+@media(max-width:740px){
+#privateMenu .threeMeals{grid-template-columns:1fr}
+#privateMenu>header{display:flex}#privateMenu>header>div{text-align:left}
+#privateMenu .menuActions{display:grid;grid-template-columns:1fr 1fr}
+#privateMenu .menuActions button{height:100%;padding:8px}
+#privateMenu .weekNav{font-size:15px}
+#privateMenu .weekNav button{width:42px}
+#privateMenu details{padding:7px}
+}
 `);
 const root=$('bodyMenu'),info=$('infoMenu');
+let subpage=false;
 let start,cycle,baseMeals,exceptions,locked=false,draft=false,opened=0;
 function date(d,n=0){let a=new Date(d+'T12:00:00');a.setDate(a.getDate()+n);return [a.getFullYear(),String(a.getMonth()+1).padStart(2,'0'),String(a.getDate()).padStart(2,'0')].join('-')}
 function monday(){const t=new Date(),d=new Date(t.getTime()-t.getTimezoneOffset()*60000).toISOString().slice(0,10);return date(d,1-t.getDay())}
@@ -49,6 +84,7 @@ async function weekly(target){
  exceptions=ex;start=target;draw();
 }
 async function load(){
+ subpage=false;
  root.replaceChildren();draft=false;
  const found=await read('cycles','menu_type=eq.personnel&active=eq.true&weeks_count=eq.1');
  if(found.length>1)throw Error('Plusieurs semaines types personnelles existent déjà.');
@@ -83,10 +119,12 @@ async function saveWeek(changes){
  changes.forEach(([i],j)=>exceptions[i]=payload[j]);draft=false;draw();info.textContent='Semaine enregistrée · '+french(start);
 }
 function edit(i){
- draft=true;root.replaceChildren();panel.scrollTop=0;
+ subpage=true;
+ draft=false;root.replaceChildren();panel.scrollTop=0;
  info.textContent=days[Math.floor(i/3)]+' '+french(dayOf(i))+' · '+titles[i%3];
  const scope=element(root,'select');scope.add(new Option('Cette semaine uniquement','once'));scope.add(new Option('Ma semaine type','all'));
  const area=element(root,'textarea');area.value=effective(i);
+ area.oninput=()=>{draft=true};
  scope.onchange=()=>area.value=scope.value==='all'?textOf(baseMeals[i]):effective(i);
  element(root,'p','Un produit par ligne. Sépare les alternatives avec | et commence une ligne facultative par ?. Les exceptions déjà enregistrées restent prioritaires.');
  const bar=group(root);
@@ -98,7 +136,8 @@ function edit(i){
  button(bar,'Annuler',draw)
 }
 function choices(){
- root.replaceChildren();panel.scrollTop=0;draft=true;
+ subpage=true;
+ root.replaceChildren();panel.scrollTop=0;draft=false;
  info.textContent='Choix pour la semaine du '+french(start)+'. Les autres semaines restent inchangées.';
  const changed=new Map();
  for(let i=0;i<21;i++){
@@ -106,14 +145,15 @@ function choices(){
  lines.forEach((line,j)=>{
  if(!line.includes('|'))return;
  if(!box){box=element(root,'div');box.className='meal';element(box,'b',days[Math.floor(i/3)]+' · '+titles[i%3])}
- const select=element(box,'select');select.add(new Option('Choisir…',''));line.split('|').forEach(t=>select.add(new Option(t.trim(),t.trim())));
- select.onchange=()=>{lines[j]=select.value||line;changed.set(i,lines.join('\n'))}
+ const select=element(box,'select');select.add(new Option('Choisir…',''));line.split('|').forEach(t=>select.add(new Option(pretty(t),t.trim())));
+ select.onchange=()=>{draft=true;lines[j]=select.value||line;changed.set(i,lines.join('\n'))}
  })
  }
  if(!root.children.length)element(root,'p','Tous les choix sont faits. Pour en changer, reviens au repas et rétablis la semaine type.');
  const bar=group(root);button(bar,'Valider mes choix',()=>run(()=>changed.size?saveWeek([...changed]):draw()),true);button(bar,'Annuler',draw)
 }
 function review(){
+ subpage=true;draft=false;
  root.replaceChildren();panel.scrollTop=0;
  info.textContent='À vérifier dans tes placards · semaine du '+french(start)+'. Les coches sont temporaires.';
  button(root,'Retour au menu',draw);
@@ -124,24 +164,82 @@ function review(){
  element(label,'span',(t.startsWith('?')?'Facultatif · ':'')+t.replace(/^\?/,'').replaceAll('|',' ou ')+(n>1?' · '+n+' repas':''))
  }
 }
+// Présentation uniquement. Les textes enregistrés conservent leurs détails.
+function pretty(raw){
+ const s=raw.trim().replace(/\s*\((?:format|portion|pot|bo[iî]te|lot|marque)\b[^)]*\)/giu,'')
+ .replace(/activia?\s+cerise/gi,'Yaourt à la cerise').replace(/activia?\s+pruneaux/gi,'Yaourt aux pruneaux')
+ .replace(/caprice des dieux/gi,'Fromage à pâte molle')
+ .replace(/\s*(?:Cassegrain|Intermarché|Pâturages|St Éloi|Monique Ranou|Pierre Martinet|Maître Prunille)(?=\s|$)/gi,'')
+ .replace(/\s+/g,' ').trim();
+ return (s||raw).replace(/\p{L}/u,c=>c.toLocaleUpperCase('fr-FR'));
+}
+function stamp(offset,year=false){
+ return new Date(date(start,offset)+'T12:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'long',year:year?'numeric':undefined});
+}
+function weekTitle(){
+ const end=date(start,6);
+ const left=start.slice(0,7)===end.slice(0,7)?Number(start.slice(-2)):stamp(0,start.slice(0,4)!==end.slice(0,4));
+ return 'Semaine du '+left+' au '+stamp(6,true);
+}
 function draw(){
- draft=false;root.replaceChildren();info.textContent='Du '+french(start)+' au '+french(date(start,6));
- const bar=group(root);
- for(const [n,label] of [[-7,'← Semaine'],[7,'Semaine →']])button(bar,label,()=>run(()=>weekly(date(start,n))));
- button(bar,'Mes choix du dimanche',choices,true);button(bar,'Produits à vérifier',review);
+ subpage=false;draft=false;root.replaceChildren();panel.scrollTop=0;info.textContent='';
+ const bar=element(root,'div');bar.className='weekNav';
+ const move=n=>run(()=>weekly(date(start,n)));
+ button(bar,'‹',()=>move(-7)).setAttribute('aria-label','Semaine précédente');
+ element(bar,'strong',weekTitle());
+ button(bar,'›',()=>move(7)).setAttribute('aria-label','Semaine suivante');
+ const commands=group(root);commands.className+=' menuActions';
+ button(commands,'Mes choix du dimanche',choices,true);
+ button(commands,'Produits à vérifier',review);
  days.forEach((day,j)=>{
- const box=element(root,'details');box.open=j===opened;const sum=element(box,'summary',day+' · '+french(date(start,j)).slice(0,5));sum.onclick=()=>opened=j;
+ const box=element(root,'details');box.open=j===opened;
+ const sum=element(box,'summary',day+' '+stamp(j));sum.onclick=()=>opened=j;
+ const grid=element(box,'div');grid.className='threeMeals';
  titles.forEach((title,k)=>{
- const i=j*3+k,v=element(box,'div');v.className='meal';
+ const i=j*3+k,v=element(grid,'div');v.className='plate';
  const special=exceptions[i]&&exceptions[i].notes!=='inherit';
- element(v,'b',title+(special?' · cette semaine':''));
- element(v,'div',parts(effective(i)).map(t=>t.replace(/^\?/,'Facultatif · ').replaceAll('|',' ou ')).join(' · '));
- button(v,'Modifier',()=>{opened=j;edit(i)});
- if(special)button(v,'Rétablir le repas type',()=>{if(confirm('Remplacer ce repas par celui de la semaine type ?'))run(()=>saveWeek([[i,null]]))});
- })
- })
+ const heading=element(v,'div');heading.className='mealTitle';
+ element(heading,'strong',title);
+ const pen=button(heading,'',()=>{opened=j;edit(i)});
+ pen.setAttribute('aria-label','Modifier · '+day+' · '+title);
+ pen.title='Modifier le repas';
+ pen.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l5-1L22 6l-4-4L4 16zM15 5l4 4"/></svg>';
+ const list=element(v,'ul');
+ const lines=parts(effective(i));
+ lines.forEach((line,n)=>{
+ const optional=line.startsWith('?'),options=line.replace(/^\?/,'').split('|').map(t=>t.trim());
+ const row=element(list,'li');
+ if(options.length===1)row.textContent=pretty(options[0]);
+ else{
+ const select=element(row,'select');
+ select.setAttribute('aria-label',day+' · '+title+' · '+options.map(pretty).join(' ou '));
+ select.add(new Option('Au choix…',''));
+ options.forEach(t=>select.add(new Option(pretty(t),t)));
+ select.title=options.map(pretty).join(' ou ');
+ select.onchange=()=>{
+ if(!select.value)return;
+ const copy=lines.slice();copy[n]=(optional?'?':'')+select.value;opened=j;
+ select.value='';run(()=>saveWeek([[i,copy.join('\n')]]));
+ };
+ element(row,'small',options.map(pretty).join(' ou '));
+ }
+ if(optional){row.className='optional';element(row,'em',' · facultatif')}
+ });
+ if(special)button(v,'↶ Rétablir le repas type',()=>{
+ if(confirm('Remplacer ce repas par celui de la semaine type ?')){opened=j;run(()=>saveWeek([[i,null]]))}
+ }).className='restore';
+ });
+ });
 }
 $('myMenus').onclick=()=>{start=monday();opened=0;panel.showModal();run(load)};
-$('leaveMenu').onclick=()=>{if(!locked&&(!draft||confirm('Quitter sans enregistrer ?')))panel.close()};
+$('leaveMenu').onclick=()=>{
+ if(locked)return;
+ if(subpage){
+   if(draft&&!confirm('Revenir au menu sans enregistrer tes modifications ?'))return;
+   draw();
+   return;
+ }
+ panel.close();
+};
 panel.oncancel=e=>{e.preventDefault();$('leaveMenu').click()};
 })();
