@@ -62,7 +62,7 @@ const dayOf=i=>date(start,Math.floor(i/3));
 const parts=t=>t.split('\n').map(s=>s.trim()).filter(Boolean);
 const textOf=r=>(r.ingredients||[]).map(x=>x.text).join('\n')||r.meal_name||'';
 function values(text){const lines=parts(text);return {meal_name:lines.join(' · '),ingredients:lines.map(text=>({text}))}}
-function effective(i){return exceptions[i]&&exceptions[i].notes!=='inherit'?textOf(exceptions[i]):textOf(baseMeals[i])}
+function effective(i){if(receptionAt(i)?.personal)return "";return exceptions[i]&&exceptions[i].notes!=='inherit'?textOf(exceptions[i]):textOf(baseMeals[i])}
 function button(parent,text,action,green=false){const b=element(parent,'button',text);if(green)b.className='green';b.onclick=action;return b}
 function group(parent){const g=element(parent,'div');g.className='actions';return g}
 async function run(fn){
@@ -78,10 +78,13 @@ async function write(t,key,rows){
 }
 function template(id,i,text){return {user_id:uid(),cycle_id:id,week_number:1,day_number:1+Math.floor(i/3),meal_type:slots[i%3],...values(text)}}
 const saveTemplates=rows=>write('templates','cycle_id,week_number,day_number,meal_type',rows);
+let invites={};
+const receptionAt=i=>invites[dayOf(i)+'-'+slots[i%3]];
 async function weekly(target){
+ const upcoming=await window.receptions.week(target,date(target,6));
  const rows=await read('exceptions','menu_type=eq.personnel&meal_date=gte.'+target+'&meal_date=lte.'+date(target,6));
  const ex={};for(const r of rows){for(let i=0;i<21;i++)if(date(target,Math.floor(i/3))===r.meal_date&&slots[i%3]===r.meal_type)ex[i]=r}
- exceptions=ex;start=target;draw();
+ invites=upcoming;exceptions=ex;start=target;draw();
 }
 async function load(){
  subpage=false;
@@ -200,6 +203,7 @@ function draw(){
  const special=exceptions[i]&&exceptions[i].notes!=='inherit';
  const heading=element(v,'div');heading.className='mealTitle';
  element(heading,'strong',title);
+ if(receptionAt(i)?.personal){element(v,'p','Je reçois · '+receptionAt(i).lines.join(' · '));return}
  const pen=button(heading,'',()=>{opened=j;edit(i)});
  pen.setAttribute('aria-label','Modifier · '+day+' · '+title);
  pen.title='Modifier le repas';

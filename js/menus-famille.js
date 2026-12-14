@@ -94,12 +94,14 @@ function importer(){
  obj.meals.forEach((m,i)=>el(preview,'p',label(plus(obj.start,Math.floor(i/2)))+' · '+slot(i)+' · '+m.map(a=>a.text).join(', ')));
  })
 }
+let invites={};
 async function load(target){
+ const upcoming=await window.receptions.week(target,plus(target,6));
  const n=week(target,cycle.start_date),range='meal_date=gte.'+target+'&meal_date=lte.'+plus(target,6);
  const [p,t,e,a]=await Promise.all([read('profiles','active=eq.true&order=display_order.asc'),read('menu_templates','cycle_id=eq.'+cycle.id+'&week_number=eq.'+(n+1)),read('menu_exceptions','menu_type=eq.familial&'+range),read('presence',range)]);
  if(t.length!==14)throw Error('Semaine incomplète.');
  rules=JSON.parse(t.find(v=>v.notes)?.notes||'{}');
- profiles=p;templates=t;overrides=e;presences=a;monday=target;offset=n;draw()
+ invites=upcoming;profiles=p;templates=t;overrides=e;presences=a;monday=target;offset=n;draw()
 }
 const match=(v,i)=>v.meal_date===when(i)&&v.meal_type===slot(i);
 // Maison indique le lieu. Le profil détermine le repas habituel.
@@ -295,7 +297,14 @@ function draw(){
  const pair=el(day,'div');pair.className='pair';
  for(const i of [j*2,j*2+1]){
  const card=el(pair,'div');card.className='fmcard';const {meal,ex}=getMeal(i),data=describe(i,meal);
- const h=row(card);el(h,'h3',i%2?'Dîner':'Déjeuner');btn(h,data.lines.length?'✎ Modifier':'Voir le plat prévu',()=>editMeal(i));
+ const h=row(card);el(h,'h3',i%2?'Dîner':'Déjeuner');const reception=invites[when(i)+'-'+slot(i)];
+ if(reception){
+   el(card,'strong','Je reçois · '+reception.count+' à table');
+   el(card,'p',reception.who);
+   const ul=el(card,'ul');reception.lines.forEach(t=>el(ul,'li',t));
+   el(card,'small','Modifiable dans Je reçois');continue
+ }
+ btn(h,data.lines.length?'✎ Modifier':'Voir le plat prévu',()=>editMeal(i));
  el(card,'b',data.who);
  for(const person of profiles){
  if(person.personal_menu && specific(person,i)?.status==='present'){
