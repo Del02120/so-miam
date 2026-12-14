@@ -3,21 +3,21 @@
 const seed=`Divers
 Boissons|Eau|Jus|Apéritifs
 Fruits|Pomelo|Oranges|Kiwis|Pommes
-Légumes|Carottes|Pommes de terre|Tomates|Avocats|Salade|Endives
-VPO|Cordon bleu|Nuggets|Poulet|Hachis|Saucisses
-Bio|Noix|Biscuits Val
+Légumes|Carottes|Pommes de terre|Tomates|Avocats|Salade|Endives|Concombre|Tomates cerises|Champignons
+VPO|Cordon bleu|Nuggets|Poulet|Émincés de poulet|Saucisses|Dinde|Viande hachée
+Bio|Noix
 DPH
 Ménage
 Charcuterie|Jambon|Blanc de poulet|Bois de hêtre|Salami|Lardons|Knackis
-Produits frais|Carottes râpées|Taboulé|Gnocchis|Raviolis|Tortellini|Croque|Pâte brisée
-Yaourts|Beurre|Yaourts AS|Fromage blanc|Yaourt Valentin|Danette|Yaourt Eve|Yaourt Sylvain
-Fromages|Fromage râpé|Kiri|VQR|Babybel|Fromages durs|Fromages
+Produits frais|Carottes râpées|Taboulé|Gnocchis|Raviolis|Tortellini|Croque|Pâte brisée|Flammekueche
+Yaourts|Beurre|Activia|Fromage blanc|Yaourts|Yaourt Eve
+Fromages|Fromage râpé|Kiri|VQR|Babybel|Fromages durs|Fromages mous|Mozzarella
 Crèmerie|Surimi|Crème|Lait|Œufs
-Surgelés|Pommes noisettes|Poissons et crustacés|Poisson préparé|Nuggets|Légumes|Pizza|Steaks|Bun’s|Hachis / Lasagne
-Pain|Goûter|Pain de mie|Pain Valentin|Pain céréales|Compotes|Sucre / Canderel
-Biscuits|Biscuits|Biscuits AS|Bonbons|BN|Choco|Barres Valentin
+Surgelés|Pommes noisettes|Poissons et crustacés|Poisson préparé|Poissons panés|Légumes|Pizza|Feuilletés jambon-fromage|Snacks Intermarché|Steaks|Bun’s|Hachis / Lasagne
+Pain|Goûter|Pain de mie|Pain céréales|Compotes|Sucre / Canderel|Pains à hamburger
+Biscuits|Biscuits|Biscuits AS|Bonbons|BN|Chocolat
 Petit déjeuner|Café|Nutella|Céréales enfant|Céréales adulte
-Épicerie|Purée|Riz|Semoule|Sauce tomate|Spaghetti|Macaroni|Autres pâtes|Vinaigre / Huile|Béchamel|Herbes|Soupe Valentin|Conserves légumes|Conserves plat`;
+Épicerie|Purée|Riz|Semoule|Sauce tomate|Spaghetti|Macaroni|Autres pâtes|Vinaigre / Huile|Béchamel|Herbes|Soupe Valentin|Conserves légumes|Conserves plat|Thon|Galettes pour wraps`;
 const shop=element(document.body,'dialog');shop.id='shop';
 shop.innerHTML=`<header><h2>Mes courses</h2><button id="leave">Retour</button></header>
 <div class="tools"><label>Courses du <input type="date" id="trip"></label><button id="saveCart" class="green">Enregistrer</button></div>
@@ -26,6 +26,11 @@ shop.innerHTML=`<header><h2>Mes courses</h2><button id="leave">Retour</button></
 <div class="tools"><select id="format" aria-label="Format d’impression"><option>À acheter</option><option>Liste vierge</option><option>Liste complète</option></select><button id="printCart">Imprimer</button></div>
 <div id="aisles"></div></div>`;
 element(document.head,'style',`
+#shop .line.sort{flex-wrap:wrap}#shop .line.sort span{min-width:120px}
+#shop textarea{width:100%;font:16px system-ui;color:inherit;padding:10px;border:1px solid #d5dacb;border-radius:12px}
+#shop .positionCart{padding:14px;background:#fce5dc;border-radius:14px}
+#shop .positionCart select{display:block;width:100%;max-width:100%;margin:6px 0}
+#shop .positionCart button{margin-right:8px}
 #prepare,#shopping{cursor:pointer}#shop{width:min(94vw,800px);max-height:92dvh;padding:16px}
 #shop .tools,#shop .line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}
 #shop .tools{justify-content:space-between}#shop button,#shop select{font-size:15px;padding:9px}
@@ -70,8 +75,10 @@ async function load(date){
  list=found[0]||{id:uuid(),shopping_date:date,user_id:owner()};
  const lines=found.length?await get('shopping_items','list_id=eq.'+list.id):[];
  items=new Map(lines.filter(r=>r.product_id).map(r=>[r.product_id,r]));
+ notes.clear();for(const r of lines)notes.set(r.product_id,noteOf(r));
+ for(const p of products)if(!p.active&&qty(p))p.active=true;
  ready=true;editing=selected=false;$('work').hidden=false;draw();
- message(modified?'Catalogue proposé depuis Numbers · Enregistre-le avant de changer de date.':'Coche un article ou indique sa quantité.');
+ message(modified?'Nouveau catalogue · 95 articles. Clique sur Enregistrer.':!apply.hidden?'Ton catalogue actualisé est disponible.':'Coche un article ou indique sa quantité.');
  }catch(e){message('Lecture impossible. Reconnecte-toi puis réessaie.')}
  finally{lock(false)}
 }
@@ -85,7 +92,7 @@ $('saveCart').onclick=async()=>{
  try{
  cats.forEach((c,i)=>c.display_order=i);products.forEach((p,i)=>p.display_order=i);
  const lines=[];
- cats.forEach(c=>rows(c).forEach(p=>{let r=items.get(p.id);if(r)lines.push({id:r.id,user_id:owner(),product_id:p.id,list_id:list.id,name:p.name,quantity:r.quantity,unit:p.unit,category_name:c.name,display_order:lines.length})}));
+ cats.forEach(c=>rows(c).forEach(p=>{let r=items.get(p.id);if(r)lines.push({id:r.id,user_id:owner(),product_id:p.id,list_id:list.id,name:p.name+(notes.get(p.id)?.trim()?sep+notes.get(p.id).trim():''),quantity:r.quantity,unit:p.unit,category_name:c.name,display_order:lines.length})}));
  await put('categories',cats.map(({id,user_id,name,display_order})=>({id,user_id,name,display_order})));
  await put('products',products.map(({id,user_id,category_id,name,unit,usual_quantity,active,display_order})=>({id,user_id,category_id,name,unit,usual_quantity,active,display_order})));
  await put('shopping_lists',[list]);await put('shopping_items',lines);
@@ -106,7 +113,91 @@ function edit(p){
  const unit=prompt('Unité',p.unit)?.trim();if(!unit)return;
  Object.assign(p,{name,usual_quantity:q,unit});change();draw()
 }
+const key=s=>s.trim().toLocaleLowerCase('fr');
+function arrange(p,c,before){
+ const others=rows(c).filter(x=>x!==p);
+ if(others.some(x=>key(x.name)===key(p.name)))return alert('Cet article existe déjà dans ce rayon.');
+ products.splice(products.indexOf(p),1);
+ p.category_id=c.id;
+ const at=before?products.indexOf(before):others.length?products.indexOf(others.at(-1))+1:products.length;
+ products.splice(at,0,p);change()
+}
+function place(line,p){
+ shop.querySelector('.positionCart')?.remove();
+ const box=document.createElement('div');box.className='positionCart';line.after(box);
+ const dest=element(element(box,'label','Rayon'),'select'),pos=element(element(box,'label','Position'),'select');
+ for(const c of cats)dest.add(new Option(c.name,c.id));
+ dest.value=p.category_id;
+ const target=()=>cats.find(c=>c.id===dest.value);
+ function options(){
+   pos.replaceChildren();
+   const sub=rows(target()).filter(x=>x!==p);
+   sub.forEach((x,i)=>pos.add(new Option((i+1)+' · Avant '+x.name,x.id)));
+   pos.add(new Option((sub.length+1)+' · En fin de rayon',''));
+   const cur=rows(target());pos.value=dest.value===p.category_id?cur[cur.indexOf(p)+1]?.id||'':''
+ }
+ dest.onchange=options;options();
+ btn(box,'Valider',()=>{
+   const c=target();arrange(p,c,rows(c).find(x=>x.id===pos.value));draw();
+   document.getElementById('cart-'+p.id)?.scrollIntoView({block:'center'})
+ }).className='green';
+ btn(box,'Annuler',()=>box.remove())
+}
+const oldSeed="Divers\nBoissons|Eau|Jus|Apéritifs\nFruits|Pomelo|Oranges|Kiwis|Pommes\nLégumes|Carottes|Pommes de terre|Tomates|Avocats|Salade|Endives\nVPO|Cordon bleu|Nuggets|Poulet|Hachis|Saucisses\nBio|Noix|Biscuits Val\nDPH\nMénage\nCharcuterie|Jambon|Blanc de poulet|Bois de hêtre|Salami|Lardons|Knackis\nProduits frais|Carottes râpées|Taboulé|Gnocchis|Raviolis|Tortellini|Croque|Pâte brisée\nYaourts|Beurre|Yaourts AS|Fromage blanc|Yaourt Valentin|Danette|Yaourt Eve|Yaourt Sylvain\nFromages|Fromage râpé|Kiri|VQR|Babybel|Fromages durs|Fromages\nCrèmerie|Surimi|Crème|Lait|Œufs\nSurgelés|Pommes noisettes|Poissons et crustacés|Poisson préparé|Nuggets|Légumes|Pizza|Steaks|Bun’s|Hachis / Lasagne\nPain|Goûter|Pain de mie|Pain Valentin|Pain céréales|Compotes|Sucre / Canderel\nBiscuits|Biscuits|Biscuits AS|Bonbons|BN|Choco|Barres Valentin\nPetit déjeuner|Café|Nutella|Céréales enfant|Céréales adulte\nÉpicerie|Purée|Riz|Semoule|Sauce tomate|Spaghetti|Macaroni|Autres pâtes|Vinaigre / Huile|Béchamel|Herbes|Soupe Valentin|Conserves légumes|Conserves plat";
+function upgrade(){
+ const backup=products.slice(),used=new Set(),sorted=[];
+ const aliases={'Yaourts|Activia':'Yaourts AS','Yaourts|Yaourts':'Yaourt Sylvain','Biscuits|Chocolat':'Choco','Surgelés|Poissons panés':'Nuggets'};
+ const original=new Set(oldSeed.split('\n').flatMap(l=>{const [n,...ps]=l.split('|');return ps.map(x=>n+'|'+x)}));
+ for(const l of seed.split('\n')){
+   const [name,...ps]=l.split('|');
+   let c=cats.find(x=>key(x.name)===key(name));
+   if(!c){c=category(name);cats.push(c)}
+   for(const n of ps){
+     const alias=aliases[name+'|'+n];
+     const available=backup.filter(p=>!used.has(p));
+     let p=available.find(x=>x.category_id===c.id&&key(x.name)===key(n))||
+       available.find(x=>x.category_id===c.id&&x.name===alias)||
+       available.find(x=>key(x.name)===key(n)&&!original.has((cats.find(y=>y.id===x.category_id)?.name)+'|'+x.name));
+     if(!p)p=product(c,n);
+     used.add(p);Object.assign(p,{category_id:c.id,name:n,active:true});sorted.push(p)
+   }
+ }
+ for(const p of backup)if(!used.has(p)){
+   const cat=cats.find(c=>c.id===p.category_id);
+   if(original.has(cat?.name+'|'+p.name)&&!qty(p))p.active=false;
+   sorted.push(p)
+ }
+ products=sorted;change();selected=false;editing=false;draw();shop.scrollTop=0;
+ message('Catalogue actualisé · Vérifie puis clique sur Enregistrer. Les articles personnels et les achats en cours sont conservés.')
+}
+const apply=btn($('work'),'Appliquer mon catalogue · 95 articles',()=>{
+ if(confirm('Reprendre les 95 articles et leur ordre ? Les anciennes lignes retirées seront mises en pause sauf si elles sont cochées pour cette date. Rien ne sera enregistré avant Enregistrer.'))upgrade()
+});
+$('work').prepend(apply);
+function extra(c){
+ const name=prompt('Nouvel article dans '+c.name)?.trim();if(!name)return;
+ if(rows(c).some(p=>key(p.name)===key(name)))return alert('Cet article est déjà dans ce rayon.');
+ products.push(product(c,name));change();draw()
+}
+const notes=new Map();
+const sep=' — ';
+function noteOf(r){return (r.name||'').split(sep).slice(1).join(sep)}
+function noteBox(parent,p){
+ const n=element(parent,'textarea');n.rows=['DPH','Ménage'].includes(parent.lastElementChild?.textContent)||p.name==='À prévoir'?5:3;n.placeholder='Précisions pour cette liste · une ligne par produit';
+ n.setAttribute('aria-label','Précisions · '+p.name);
+ n.value=notes.get(p.id)||'';
+ n.oninput=()=>{
+   notes.set(p.id,n.value);change();
+   if(n.value.trim()&&!qty(p)){
+     setQty(p,1);const row=document.getElementById('cart-'+p.id);
+     row.querySelector('input[type=checkbox]').checked=true;row.querySelector('input[type=number]').value=1
+   }
+ }
+}
+
 function draw(){
+ apply.hidden=!products.some(p=>p.active&&['Yaourts AS','Yaourt Valentin','Biscuits Val','Pain Valentin','Barres Valentin','Yaourt Sylvain'].includes(p.name));
+
  const root=$('aisles');root.replaceChildren();count();$('newCat').hidden=!editing;$('manage').textContent=editing?'Terminer':'Organiser';
  for(const c of cats){
  const all=rows(c),shown=all.filter(p=>!selected||qty(p)>0);
@@ -114,17 +205,27 @@ function draw(){
  const h=element(root,'h3',c.name);
  if(editing){move(h,cats,c,cats);btn(h,'Renommer',()=>rename(c))}
  for(const p of shown){
- const line=element(root,'div');line.className='line';
- if(editing){element(line,'span',p.name);move(line,products,p,all);btn(line,'Modifier',()=>edit(p));
+ const line=element(root,'div');line.className='line';line.id='cart-'+p.id;
+ if(editing){line.classList.add('sort');element(line,'span',p.name);btn(line,'Déplacer',()=>place(line,p));move(line,products,p,all);btn(line,'Modifier',()=>edit(p));
  btn(line,'Pause',()=>{if(qty(p))return alert('Décoche cet article avant de le mettre en pause.');p.active=false;change();draw()});continue}
  const lab=element(line,'label'),cb=element(lab,'input');cb.type='checkbox';cb.checked=qty(p)>0;
  element(lab,'span',p.name+(p.unit==='unité'?'':' · '+p.unit));
  const n=element(line,'input');n.type='number';n.step='any';n.min=0;n.placeholder='0';n.value=qty(p)||'';n.setAttribute('aria-label','Quantité '+p.name);
  cb.onchange=()=>{setQty(p,cb.checked?Number(p.usual_quantity)||1:0);n.value=qty(p)||'';if(selected)draw()};
  n.oninput=()=>{const q=Math.max(0,Number(n.value)||0);setQty(p,q);cb.checked=!!q};
+ if(['Légumes','Conserves légumes','Conserves plat','Yaourts','Activia'].includes(p.name)||['DPH','Ménage'].includes(c.name)||notes.get(p.id))noteBox(root,p);
  n.onchange=()=>{n.value=qty(p)||'';if(selected&&!qty(p))draw()};
  }
- if(!selected)btn(root,'＋ Article',()=>{const name=prompt('Nouvel article dans '+c.name)?.trim();if(name){products.push(product(c,name));change();draw()}});
+ if(!selected&& !editing && ['DPH','Ménage'].includes(c.name)&&!all.some(p=>p.name==='À prévoir')){
+ const field=element(root,'textarea');field.rows=5;field.placeholder='Liste libre · un produit par ligne';field.setAttribute('aria-label',c.name);
+ let p;
+ field.oninput=()=>{
+ if(!p){p=product(c,'À prévoir');products.push(p)}
+ notes.set(p.id,field.value);setQty(p,field.value.trim()?1:0)
+ };
+ 
+ }
+ if(!selected)btn(root,'＋ Article',()=>extra(c));
  if(editing)products.filter(p=>!p.active&&p.category_id===c.id).forEach(p=>btn(root,'Réactiver '+p.name,()=>{p.active=true;change();draw()}));
  }
 }
@@ -145,7 +246,8 @@ $('printCart').onclick=()=>{
  const main=element(d.body,'main');
  for(const c of cats){const ps=rows(c).filter(p=>mode||qty(p));if(!ps.length&&!mode)continue;
  const box=element(main,'section');element(box,'h3',c.name);
- for(const p of ps){const row=element(box,'div',p.name);element(row,'b',mode===1||!qty(p)?'____':qty(p).toLocaleString('fr-FR')+(p.unit==='unité'?'':' '+p.unit))}
+ for(const p of ps){if(mode!==1&&p.name==='À prévoir'&&notes.get(p.id)?.trim()){for(const t of notes.get(p.id).split('\n'))if(t.trim())element(box,'div',t.trim());continue}
+ const row=element(box,'div',p.name+(mode!==1&&notes.get(p.id)?.trim()?' · '+notes.get(p.id).trim().split('\n').join(' / '):''));element(row,'b',mode===1||!qty(p)?'____':qty(p).toLocaleString('fr-FR')+(p.unit==='unité'?'':' '+p.unit))}
  if(!ps.length)element(box,'div','________________');
  }
  for(let i=0;i<4;i++)element(main,'div','________________');
