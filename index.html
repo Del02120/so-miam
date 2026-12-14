@@ -40,12 +40,12 @@
 <aside>
 <h2>Mes recettes</h2>
 <article>
-<button disabled>
+<button data-book="risotto">
 <i style="--w:48%;--r:396/350;background-image:url(images/risotto.png);--s:100%;--p:center"></i> Risotto poulet-chorizo</button>
-<button disabled>
-<i style="--w:48%;--r:403/350;background-image:url(images/gateau.png);--s:100%;--p:center"></i> Gâteau double chocolat</button></article></aside></main>
+<button data-book="gateau">
+<i style="--w:48%;--r:403/350;background-image:url(images/gateau.png);--s:100%;--p:center"></i> Gâteau double chocolat</button></article><button id="openBook">Voir toutes mes recettes</button></aside></main>
 <footer>
-<p>Tableau familial et recettes en préparation.</p>
+<p>Tableau familial en préparation.</p>
 <button id="exit">Me déconnecter</button></footer></div>
 <dialog id="prefs">
 <header>
@@ -75,7 +75,8 @@
 <script src="js/reglages.js"></script>
 <script src="js/famille.js"></script>
 <script src="js/courses.js"></script>
-<script src="js/invitations.js?v=retour2"></script>
+<script src="js/invitations.js?v=livre1"></script>
+<script src="js/recettes.js?v=1"></script>
 <script src="js/menus.js?v=inv1"></script>
 <script src="js/menus-famille.js?v=inv1"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>

@@ -4,7 +4,7 @@ window.receptions=(()=>{
  const day=d=>new Date(d+'T12:00:00'),iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
  const next=d=>{let t=day(d);t.setDate(t.getDate()+1);return iso(t)};
  const label=k=>day(k.slice(0,10)).toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short',year:'numeric'})+' · '+(k.endsWith('midi')?'Déjeuner':'Dîner');
- const dishes=m=>[m.entree,m.plat,m.side,m.dessert].filter(Boolean);
+ const dishes=m=>[m.entree,m.plat,m.side,m.dessert].filter(Boolean).map(t=>t.charAt(0).toUpperCase()+t.slice(1));
  function members(ps,rows,k,m){
    const date=k.slice(0,10),slot=k.slice(11),n=day(date).getDay()||7;
    return ps.map(p=>{
@@ -64,13 +64,13 @@ window.receptions=(()=>{
    const [r]=await request(api+'?user_id=eq.'+uid());
    return {db:r?.content||{groups:[],events:[]},version:r?.revision}
  }
- async function save(nextDb){
+ async function save(nextDb,expected=version){
    const revision=crypto.randomUUID();
-   const url=api+(version?'?user_id=eq.'+uid()+'&revision=eq.'+version:'');
+   const url=api+(expected?'?user_id=eq.'+uid()+'&revision=eq.'+expected:'');
    const res=await fetch(base+url,{method:version?'PATCH':'POST',headers:{apikey,Authorization:'Bearer '+auth.access_token,Prefer:'return=representation','Content-Type':'application/json'},body:JSON.stringify({user_id:uid(),revision,content:nextDb})});
    if(!res.ok&&res.status!==409)throw Error('Enregistrement impossible ('+res.status+').');
-   if(!res.ok||!(await res.json()).length)throw Error('Les données ont changé. Ferme et rouvre Je reçois avant de recommencer.');
-   db=nextDb;version=revision
+   if(!res.ok||!(await res.json()).length)throw Error('Les données ont changé. Ferme et rouvre la rubrique avant de recommencer.');
+   db=nextDb;version=revision;return revision
  }
  const profiles=()=>request(path+'profiles?user_id=eq.'+uid()+'&active=eq.true&order=display_order.asc');
  const presence=(a,b)=>request(path+'presence?user_id=eq.'+uid()+'&meal_date=gte.'+a+'&meal_date=lte.'+b);
@@ -172,7 +172,7 @@ window.receptions=(()=>{
    for(const k of keys){
      const m=draft.meals[k],c=block(body,'panel '+k.slice(11));e(c,'h3',label(k));
      m.guests=Object.fromEntries(draft.ids.map(id=>[id,m.guests[id]??db.groups.find(g=>g.id===id).n]));
-     const total=e(c,'strong'),update=()=>{total.textContent=calculate(ps,rows,k,m).count+' à table'};
+     const total=e(c,'strong'),update=()=>{total.textContent=calculate(ps,rows,k,m).count+' à table';c.querySelectorAll('input').forEach(x=>x.refreshRecipe?.())};
      const counts=block(c,'boxes');
      for(const id of draft.ids)field(counts,groupName(id),m.guests[id],v=>{m.guests[id]=Number(v);update()},'number').min=0;
      e(c,'small','Mets 0 si le groupe est absent à ce repas.');
@@ -185,7 +185,10 @@ window.receptions=(()=>{
      }
      update();
      const fields=block(c,'boxes');
-     for(const [key,t] of [['plat','Plat'],['side','Accompagnement (facultatif)'],['entree','Entrée (facultative)'],['dessert','Dessert ou fruits (facultatif)']])field(fields,t,m[key],v=>m[key]=v.trim());
+     for(const [key,t] of [['plat','Plat'],['side','Accompagnement (facultatif)'],['entree','Entrée (facultative)'],['dessert','Dessert ou fruits (facultatif)']]){
+       const entry=field(fields,t,m[key],v=>m[key]=v.trim());
+       window.livre.selector(entry.parentNode,db,m,key,entry,k,()=>changed=true,()=>calculate(ps,rows,k,m).count)
+     }
    }
    button(body,'Enregistrer l’invitation',()=>run(async()=>{
      for(const k of keys){
@@ -210,5 +213,5 @@ window.receptions=(()=>{
    }
    return result
  }
- return {week}
+ return {week,read,writeBook:(next,token)=>save(next,token||null)}
 })();
