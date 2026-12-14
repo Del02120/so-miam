@@ -67,7 +67,7 @@ window.receptions=(()=>{
  async function save(nextDb,expected=version){
    const revision=crypto.randomUUID();
    const url=api+(expected?'?user_id=eq.'+uid()+'&revision=eq.'+expected:'');
-   const res=await fetch(base+url,{method:version?'PATCH':'POST',headers:{apikey,Authorization:'Bearer '+auth.access_token,Prefer:'return=representation','Content-Type':'application/json'},body:JSON.stringify({user_id:uid(),revision,content:nextDb})});
+   const res=await fetch(base+url,{method:expected?'PATCH':'POST',headers:{apikey,Authorization:'Bearer '+auth.access_token,Prefer:'return=representation','Content-Type':'application/json'},body:JSON.stringify({user_id:uid(),revision,content:nextDb})});
    if(!res.ok&&res.status!==409)throw Error('Enregistrement impossible ('+res.status+').');
    if(!res.ok||!(await res.json()).length)throw Error('Les données ont changé. Ferme et rouvre la rubrique avant de recommencer.');
    db=nextDb;version=revision;return revision
