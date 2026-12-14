@@ -49,10 +49,11 @@ window.receptions=(()=>{
    const l=e(p,'label');l.className='tick';const i=e(l,'input');i.type='checkbox';i.checked=on;e(l,'span',t);
    i.onchange=()=>{changed=true;f(i.checked)};return i
  }
- function show(t){title.textContent=t;body.replaceChildren();notice.textContent='';dlg.scrollTop=0}
+ let goBack=null;
+ function show(t,back=null){goBack=back;nav.textContent=back?"Retour":"Fermer";title.textContent=t;body.replaceChildren();notice.textContent='';dlg.scrollTop=0}
  function warn(t){notice.textContent=t;dlg.scrollTop=0}
- function leave(){if(!locked&&(!changed||confirm('Quitter sans enregistrer les modifications en cours ?')))dlg.close()}
- button(top,'Fermer',leave);dlg.oncancel=x=>{x.preventDefault();leave()};
+ function leave(){if(locked)return;if(goBack)return goBack();if((!changed||confirm('Quitter sans enregistrer les modifications en cours ?')))dlg.close()}
+ const nav=button(top,'Fermer',leave);dlg.oncancel=x=>{x.preventDefault();leave()};
  async function run(fn){
    if(locked)return;locked=true;body.inert=true;notice.textContent='Chargement…';
    try{await fn();if(notice.textContent==='Chargement…')notice.textContent=''}
@@ -94,15 +95,16 @@ window.receptions=(()=>{
    const h=e(p,'details');e(h,'summary','Plats déjà servis');history(h,g)
  }
  function groups(){
-   show('Mes invités');button(body,'← Mon invitation',form);
+   show('Mes invités',form);
    for(const g of db.groups){
      const c=block(body);button(c,g.name+' · '+g.n,()=>groupEdit(g));preferences(c,g)
    }
    button(body,'＋ Ajouter un groupe',()=>groupEdit(),true)
  }
  function groupEdit(old){
-   show(old?'Modifier le groupe':'Nouveau groupe');
-   const g=old?{...old}:{id:crypto.randomUUID(),n:2},before=changed;
+   show(old?'Modifier le groupe':'Nouveau groupe',()=>discard(form));
+   const g=old?{...old}:{id:crypto.randomUUID(),n:2},before=changed,initial=JSON.stringify(g);
+   function discard(dest){if(initial!==JSON.stringify(g)&&!confirm('Quitter la fiche sans enregistrer le groupe ?'))return;changed=before;dest()}
    const box=block(body);
    field(box,'Nom du groupe',g.name,v=>g.name=v.trim());
    field(box,'Nombre habituel de personnes',g.n,v=>g.n=Number(v),'number').min=1;
@@ -112,7 +114,7 @@ window.receptions=(()=>{
      if(db.groups.some(x=>x.id!==g.id&&x.name.toLowerCase()===g.name.toLowerCase()))return warn('Ce nom existe déjà.');
      await save({...db,groups:old?db.groups.map(x=>x.id===g.id?g:x):[...db.groups,g]});
      changed=before;form()
-   }),true);button(body,'Annuler',()=>{changed=before;groups()})
+   }),true);button(body,'Annuler',()=>discard(groups))
  }
  function form(){
    show('Je reçois');
@@ -163,7 +165,7 @@ window.receptions=(()=>{
    }
  }
  function compose(keys){
-   show('Mes repas');button(body,'← Mon invitation',form);
+   show('Mes repas',form);
    for(const id of draft.ids){
      const g=db.groups.find(x=>x.id===id),c=block(body);e(c,'strong',g.name);preferences(c,g)
    }
