@@ -27,6 +27,16 @@ el(document.head,'style',`
 #familyMeals textarea{box-sizing:border-box;padding:12px;border:1px solid #bec7aa;border-radius:14px;width:100%;font:16px system-ui;min-height:145px}
 #familyMeals label{display:flex;align-items:center;justify-content:space-between;margin:9px 0;gap:8px}
 #familyMeals select{width:auto;max-width:65%}
+#familyMeals .vchips,#familyMeals .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px}
+#familyMeals .vgrid>div,#familyMeals .vchips label{background:white;border-radius:16px;padding:12px}
+#familyMeals .vgrid>div>div{display:flex;align-items:center}
+#familyMeals .vgrid label,#familyMeals .vchips label{justify-content:flex-start;flex:1;cursor:pointer}
+#familyMeals .vgrid button{padding:9px;background:#f8f6ec}
+#familyMeals input[type=checkbox]{width:21px;height:21px;flex:none;accent-color:#284f36}
+#familyMeals .vsummary{background:#e6eed7;border-radius:14px;padding:14px;margin:12px 0;font-weight:600;overflow-wrap:anywhere}
+#familyMeals .vgrid span{overflow-wrap:anywhere}
+#familyMeals button.green{background:#284f36;color:white}
+#familyMeals button:disabled{opacity:.55}
 @media(max-width:670px){#familyMeals .pair{grid-template-columns:1fr}#familyMeals{padding:10px}}
 `);
 const iso=t=>[t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.getDate()).padStart(2,'0')].join('-');
@@ -52,7 +62,7 @@ $('myMenus').onclick=()=>{
 };
 const cycles=()=>read('menu_cycles','menu_type=eq.familial&active=eq.true');
 function openFamily(showPresence){
- if(!dlg.open)dlg.showModal();inside=false;title.textContent='Menu familial · V4';area.replaceChildren();
+ if(!dlg.open)dlg.showModal();inside=false;title.textContent='Menu familial';area.replaceChildren();
  run(async()=>{
  const found=await cycles();if(!found.length)return importer();
  if(found.length!==1||found[0].weeks_count!==4)throw Error('Cycle à vérifier.');
@@ -180,11 +190,105 @@ function describe(i,meal){
  for(const [d,ps] of group)lines.push(d+' · '+names(ps));
  return {lines,who:'Repas familial · '+names(present),note:personalNote,pending:unknown.length?'À préciser · '+names(unknown):''}
 }
+// Vacances : seules les présences du midi sont ajoutées.
+function holidays(){
+ inside=true;title.textContent='Vacances';
+ clear('Choisis les personnes qui déjeunent à la maison. Recommence pour celles qui ont d’autres dates.');
+ const chosen=[],people=el(area,'div');people.className='vchips';
+ for(const p of profiles){
+   const line=el(people,'label'),c=el(line,'input');c.type='checkbox';
+   el(line,'span',p.name+(p.personal_menu?' · menu perso':''));
+   chosen.push({p,c});
+ }
+ const dates=row(area);
+ function calendar(t,value){
+   const d=el(el(dates,'label',t),'input');d.type='date';d.min=cycle.start_date;d.value=value;return d
+ }
+ const from=calendar('Du',monday),to=calendar('Au',plus(monday,6));
+ const weekends=el(el(area,'label','Inclure les samedis et dimanches'),'input');weekends.type='checkbox';weekends.checked=true;
+ el(area,'p','Les présences déjà précisées pour une date sont conservées. Pour annuler un choix, ouvre Présences et sélectionne Habituel.');
+ btn(row(area),'Prévoir les déjeuners',()=>run(async()=>{
+   const guests=chosen.filter(x=>x.c.checked).map(x=>x.p);
+   if(!guests.length)throw Error('Choisis au moins une personne.');
+   const a=from.value,b=to.value;
+   if(!a||!b||a<cycle.start_date||b<a)throw Error('Vérifie les dates à partir du '+label(cycle.start_date)+'.');
+   if(b>plus(a,365))throw Error('Sélectionne une période d’un an maximum.');
+   const rows=[];
+   for(let d=a;d<=b;d=plus(d,1)){
+     const day=new Date(d+'T12:00:00').getDay();
+     if(!weekends.checked&&(day===0||day===6))continue;
+     for(const p of guests)rows.push({user_id:uid(),profile_id:p.id,meal_date:d,meal_type:'midi',status:p.personal_menu?'menu_personnel':'present'});
+   }
+   if(!rows.length)throw Error('Aucun déjeuner sélectionné.');
+   if(!confirm(guests.map(p=>p.name).join(', ')+' · du '+label(a)+' au '+label(b)+' inclus'+(weekends.checked?'':' hors week-end')+' — Confirmer les déjeuners à la maison ?')){msg.textContent='Aucun changement.';return}
+   const r=await fetch(base+prefix+'presence?on_conflict=profile_id,meal_date,meal_type',{method:'POST',headers:{apikey,Authorization:'Bearer '+auth.access_token,Prefer:'resolution=ignore-duplicates,return=representation','Content-Type':'application/json'},body:JSON.stringify(rows)});
+   if(!r.ok)throw Error(String(r.status));
+   const added=(await r.json()).length,first=rows[0].meal_date;
+   openedDay=(new Date(first+'T12:00:00').getDay()+6)%7;
+   await load(plus(first,-openedDay));
+   msg.textContent+=' · '+added+' présence(s) ajoutée(s) · '+(rows.length-added)+' déjà définie(s). Ouvre un déjeuner pour le composer.';
+ })).className='green';
+}
+const initialFoods={
+ 'Protéines':['Steak haché','Poulet','Poisson','Saucisses','Escalope','Œufs','Thon'],
+ 'Féculents':['Pâtes','Riz','Pommes noisette','Pommes de terre','Semoule','Lentilles','Gnocchis'],
+ 'Légumes':['Haricots verts','Petits pois','Carottes','Courgettes','Ratatouille','Salade','Tomates cerises','Concombre'],
+ 'Plats complets':['Lasagnes','Couscous tout prêt','Quiche aux lardons','Pizza','Raviolis à la tomate','Lentilles saucisses']
+};
+function composeLunch(i){
+ inside=true;openedDay=i/2;title.textContent='Composer le déjeuner';
+ const {meal,ex}=getMeal(i),info=describe(i,meal);
+ clear(days[i/2]+' '+label(when(i))+' · '+info.who);
+ el(area,'p','Prévu · '+meal.ingredients.map(a=>a.text).join(' · '));
+ if(!info.lines.length)el(area,'p','Le plat restera en réserve tant qu’aucun repas familial n’est confirmé.');
+ const key='somiam.foods.1.'+uid();
+ let foods=JSON.parse(JSON.stringify(initialFoods));
+ try{const saved=JSON.parse(localStorage.getItem(key));if(saved)foods=saved}catch{}
+ const selected=new Set(meal.ingredients.filter(a=>a.composed).map(a=>a.text));
+ const summary=el(area,'div');summary.className='vsummary';
+ const grid=el(area,'div');grid.className='vgrid';
+ const note=el(area,'p','Les modifications de la liste d’aliments restent sur ce navigateur. Le déjeuner enregistré est synchronisé.');
+ const buttons=row(area);
+ const save=btn(buttons,'Enregistrer ce déjeuner',()=>run(async()=>{
+   if(!selected.size)throw Error('Choisis un aliment.');
+   if(ex&&!confirm('Remplacer le déjeuner personnalisé du '+label(when(i))+' ?')){msg.textContent='Déjeuner conservé.';return}
+   const ingredients=Array.from(selected,text=>({text,composed:true}));
+   await put('menu_exceptions','user_id,meal_date,meal_type,menu_type',[{user_id:uid(),menu_type:'familial',meal_date:when(i),meal_type:'midi',meal_name:[...selected].join(' · '),ingredients}]);
+   await load(monday);
+ }));save.className='green';
+ btn(buttons,'Annuler',back);
+ function preview(){
+   summary.textContent=selected.size?[...selected].join(' · '):'Coche les aliments ou un plat complet. Les desserts sont automatiques.';
+   save.disabled=!selected.size
+ }
+ function persist(){try{localStorage.setItem(key,JSON.stringify(foods))}catch{note.textContent='Liste temporaire · stockage local indisponible.'}}
+ function render(){
+   grid.replaceChildren();
+   for(const [name,list] of Object.entries(foods)){
+     const card=el(grid,'div');el(card,'h3',name);
+     for(const food of list){
+       const line=el(card,'div'),l=el(line,'label'),c=el(l,'input');c.type='checkbox';c.checked=selected.has(food);el(l,'span',food);
+       c.onchange=()=>{if(c.checked)selected.add(food);else selected.delete(food);preview()};
+       btn(line,'×',()=>{if(confirm('Retirer « '+food+' » de la liste sur cet appareil ?')){list.splice(list.indexOf(food),1);selected.delete(food);persist();render()}}).setAttribute('aria-label','Retirer '+food)
+     }
+     btn(card,'＋ Ajouter',()=>{
+       const food=prompt('Ajouter dans '+name)?.trim();if(!food)return;
+       const existing=Object.values(foods).flat().find(v=>norm(v)===norm(food));
+       if(!existing){list.push(food);persist()}
+       selected.add(existing||food);render()
+     })
+   }
+   for(const food of selected)if(!Object.values(foods).flat().includes(food))btn(grid,food+' ×',()=>{selected.delete(food);render()});
+   preview()
+ }
+ render()
+}
+
 function draw(){
- inside=false;title.textContent='Menu familial · V4';clear('Semaine '+(offset+1)+' sur 4');
+ inside=false;title.textContent='Menu familial';clear('Semaine '+(offset+1)+' sur 4');
  const bar=row(area);btn(bar,'‹',()=>run(()=>load(plus(monday,-7)))).disabled=monday<=cycle.start_date;
  el(bar,'strong',label(monday)+' – '+label(plus(monday,6)));btn(bar,'›',()=>run(()=>load(plus(monday,7))));
- btn(bar,'Présences',presence);
+ btn(bar,'Présences',presence);btn(bar,'Vacances',holidays);
  if(!profiles.some(p=>p.personal_menu))el(area,'p','Aucun profil actif avec menu personnel enregistré. Vérifie Ma famille puis Enregistrer les profils.');
  for(let j=0;j<7;j++){
  const day=el(area,'details');day.open=j===openedDay;el(day,'summary',days[j]+' · '+label(plus(monday,j))).onclick=()=>openedDay=j;
@@ -207,6 +311,7 @@ function draw(){
  }
  if(data.note)el(card,'p',data.note);if(data.pending)el(card,'p',data.pending);
  if(data.lines.length){const ul=el(card,'ul');data.lines.forEach(s=>el(ul,'li',s));}
+ if(i%2===0)btn(card,'Composer le déjeuner',()=>composeLunch(i));
  if(ex)btn(card,'Rétablir le repas type',()=>{if(confirm('Rétablir le repas habituel ?'))run(async()=>{
  await request(prefix+'menu_exceptions?id=eq.'+ex.id+'&user_id=eq.'+uid()+'&menu_type=eq.familial','DELETE');openedDay=j;await load(monday)
  })})
