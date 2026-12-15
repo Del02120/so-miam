@@ -22,9 +22,10 @@
  async function home(session){
    auth=session;
    const rows=await request(path+'?select=first_name,shopping_day&user_id=eq.'+auth.user.id);
-   profile=rows[0]||{};render();
+   if(!rows.length){await window.tableau.enter();return}
+   profile=rows[0];render();
    $('login').hidden=true;$('home').hidden=false;msg('');
-   if(!rows.length)$('edit').click();
+   window.tableau?.badge();
  }
  function problem(e){
    if(e.message==='sdk')msg('Module de connexion indisponible. Recharge la page avec une connexion Internet.');
@@ -61,7 +62,7 @@
    finally{submit.disabled=false;$('pass').value=''}
  };
  $('exit').onclick=async()=>{
-   leaving=true;auth=null;$('home').hidden=true;$('login').hidden=false;form.hidden=true;msg('Déconnexion…');
+   leaving=true;auth=null;$('memberBoard').hidden=true;$('home').hidden=true;$('login').hidden=false;form.hidden=true;msg('Déconnexion…');
    try{await client.auth.signOut({scope:'local'})}
    finally{
      store.removeItem(key+(store===localStorage?'-saved':'-tab'));

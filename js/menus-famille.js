@@ -297,6 +297,13 @@ function draw(){
  const bar=row(area);btn(bar,'‹',()=>run(()=>load(plus(monday,-7)))).disabled=monday<=cycle.start_date;
  el(bar,'strong',label(monday)+' – '+label(plus(monday,6)));btn(bar,'›',()=>run(()=>load(plus(monday,7))));
  btn(bar,'Présences',presence);btn(bar,'Vacances',holidays);
+ if(window.tableau)btn(bar,'Partager la semaine',()=>window.tableau.publish(Array.from({length:14},(_,i)=>{
+   const meal_date=when(i),meal_type=slot(i),event=invites[meal_date+'-'+meal_type];
+   const diners=profiles.filter(p=>status(p,i)==='present');
+   const dishes=event?.plan?(event.count?event.dishes.filter(d=>!d.missing).map(d=>d.name):[]):
+     event?event.lines:diners.length?getMeal(i).meal.ingredients.filter(a=>!a.for||diners.some(p=>a.for.some(n=>same(p,n)))).map(a=>a.text):[];
+   return {meal_date,meal_type,meal_name:dishes.filter(Boolean).join(' · ')||'Aucun plat annoncé'}
+ })));
  if(!profiles.some(p=>p.personal_menu))el(area,'p','Aucun profil actif avec menu personnel enregistré. Vérifie Ma famille puis Enregistrer les profils.');
  for(let j=0;j<7;j++){
  const day=el(area,'details');day.open=j===openedDay;el(day,'summary',days[j]+' · '+label(plus(monday,j))).onclick=()=>openedDay=j;

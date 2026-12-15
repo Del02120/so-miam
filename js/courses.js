@@ -66,7 +66,9 @@ function count(){$('filter').textContent=(selected?'Tout afficher':'À acheter')
 function lock(flag){pending=flag;$('work').inert=flag;$('saveCart').disabled=flag||!ready;$('trip').disabled=flag;$('leave').disabled=flag}
 const api='/rest/v1/somiam_';
 const get=(table,query)=>request(api+table+'?user_id=eq.'+owner()+'&'+query);
+let familyItem=null;
 async function load(date){
+ familyItem=null;
  suggestions.clear();
  ready=false;lock(true);$('work').hidden=true;message('Chargement…');$('trip').value=date;
  try{
@@ -99,6 +101,13 @@ $('saveCart').onclick=async()=>{
  await put('shopping_lists',[list]);await put('shopping_items',lines);
  try{localStorage.setItem(lastKey(),list.shopping_date)}catch{}
  modified=false;message('Catalogue et liste enregistrés.');
+ if(familyItem){
+   const {row,p}=familyItem;
+   if(p.active&&qty(p)>0){
+     try{await window.tableau.done(row,list.shopping_date);familyItem=null;message('Liste enregistrée · Demande prise en compte.')}
+     catch{message('Liste enregistrée. Vérifie la demande dans le tableau familial avant de recommencer.')}
+   }else{familyItem=null;message('Liste enregistrée · Article décoché, demande laissée en attente.')}
+ }
  }catch(e){message('Sauvegarde incomplète · '+e.message+' · Réessaie avant de fermer.')}
  finally{lock(false)}
 };
@@ -270,7 +279,7 @@ $('emptyCart').onclick=async()=>{
  if(owner()!==user||list.id!==id)throw Error();
  const left=await get('shopping_items',query+'&select=id&limit=1');
  if(!Array.isArray(left)||left.length)throw Error();
- items.clear();notes.clear();suggestions.clear();selected=editing=modified=false;draw();
+ familyItem=null;items.clear();notes.clear();suggestions.clear();selected=editing=modified=false;draw();
  message('Liste du '+label+' vidée. Ton catalogue est conservé.');
  }catch(e){ready=false;$('work').hidden=true;message('Suppression non confirmée. Ferme et rouvre Mes courses pour vérifier la liste.')}
  finally{lock(false)}
@@ -282,6 +291,23 @@ $('leave').onclick=()=>{if(!pending&&(!modified||confirm('Quitter sans enregistr
 shop.oncancel=e=>{e.preventDefault();$('leave').click()};
 const suggestions=new Map();
 const lastKey=()=>'somiam-trip-'+owner();
+window.ajoutFamilial=async(date,row,rayon,back)=>{
+ if(shop.open||pending)return;
+ shop.onclose=()=>{shop.onclose=null;back()};
+ shop.showModal();await load(date);if(!ready||!shop.open)return;
+ const name=row.product_name.trim(),n=key(name);
+ let p=products.find(x=>x.active&&key(x.name)===n);
+ if(!p&&n==='sucre')p=products.find(x=>x.active&&key(x.name)==='sucre / canderel');
+ if(!p){
+   const c=cats.find(x=>x.id===rayon)||cats.find(x=>x.name==='Divers')||cats[0];
+   if(!c)return message('Crée un rayon avant de continuer.');
+   p=product(c,name);products.push(p)
+ }
+ familyItem={row,p};
+ setQty(p,Math.max(qty(p),Number(row.quantity)||1));
+ draw();shop.scrollTop=0;
+ message(p.name+' · '+cats.find(c=>c.id===p.category_id)?.name+' · Vérifie la quantité puis clique sur Enregistrer pour valider la demande.');
+};
 $('shopping').onclick=()=>{
  let date=next(profile.shopping_day||1);
  try{const last=localStorage.getItem(lastKey());if(last&&last>=next(new Date().getDay()))date=last}catch{}

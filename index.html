@@ -11,7 +11,7 @@
 <div id="login">
 <i style="--w:21%;--r:390/140;background-image:url(images/logo.png);--s:100%;--p:center"></i>
 <h1>Bienvenue dans So’Miam</h1>
-<p>Connecte-toi avec ton compte Mon essentiel.</p>
+<p>Connecte-toi avec ton adresse e-mail.</p>
 <form id="signin">
 <label>Adresse e-mail<input id="mail" type="email" autocomplete="username" required></label>
 <label>Mot de passe<input id="pass" type="password" autocomplete="current-password" required></label>
@@ -34,7 +34,7 @@
 <i style="--w:43%;--r:416/390;background-image:url(images/panier.png);--s:100%;--p:center"></i></section>
 <nav>
 <button id="myMenus">Mes menus <i style="--w:49%;--r:245/190;background-image:url(images/menus.png);--s:100%;--p:center"></i></button>
-<button disabled>Tableau familial <i style="--w:48%;--r:215/181;background-image:url(images/tableau.png);--s:100%;--p:center"></i></button>
+<button id="board"><span>Tableau familial <span id="boardCount"></span></span><i style="--w:48%;--r:215/181;background-image:url(images/tableau.png);--s:100%;--p:center"></i></button>
 <button id="receive" style="cursor:pointer">Je reçois <i style="--w:53%;--r:263/225;background-image:url(images/invitation.png);--s:100%;--p:center"></i></button>
 <button id="shopping">Mes courses <i style="--w:48%;--r:210/207;background-image:url(images/courses.png);--s:100%;--p:center"></i></button></nav></div>
 <aside>
@@ -45,7 +45,7 @@
 <button data-book="gateau">
 <i style="--w:48%;--r:403/350;background-image:url(images/gateau.png);--s:100%;--p:center"></i> Gâteau double chocolat</button></article><button id="openBook">Voir toutes mes recettes</button></aside></main>
 <footer>
-<p>Tableau familial en préparation.</p>
+
 <button id="exit">Me déconnecter</button></footer></div>
 <dialog id="prefs">
 <header>
@@ -74,13 +74,14 @@
 
 <script src="js/reglages.js"></script>
 <script src="js/famille.js"></script>
-<script src="js/propositions.js?v=68"></script>
-<script src="js/courses.js?v=70"></script>
+<script src="js/propositions.js?v=78"></script>
+<script src="js/courses.js?v=78"></script>
 <script src="js/invitations.js?v=fam56"></script>
 <script src="js/recettes.js?v=fam56"></script>
 <script src="js/repas-recettes.js?v=fam56"></script>
 <script src="js/menus.js?v=61"></script>
-<script src="js/menus-famille.js?v=61"></script>
+<script src="js/menus-famille.js?v=78"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="js/connexion.js?v=session-3"></script>
+<script src="js/tableau.js?v=78"></script>
+<script src="js/connexion.js?v=78"></script>
 </body></html>

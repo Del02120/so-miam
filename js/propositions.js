@@ -218,6 +218,7 @@ function open(get,date,merge){
  const tools=el(dlg,'div');tools.className='raccourcis';
  const pres=button(tools,'Présences',()=>visit('presence'));
  const menus=button(tools,'Mes menus',()=>{links.hidden=!links.hidden});
+ if(window.tableau)button(dlg,'Tableau familial',()=>window.tableau.open(trip.value,()=>refresh()));
  const links=el(dlg,'div');links.className='raccourcis choixMenu';links.hidden=true;
  button(links,'Menu familial',()=>visit('family'));button(links,'Mon menu personnel',()=>visit('personal'));
  const notice=el(dlg,'p');notice.setAttribute('role','status');
