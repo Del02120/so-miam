@@ -76,7 +76,7 @@ async function load(date){
  list=found[0]||{id:uuid(),shopping_date:date,user_id:owner()};
  const lines=found.length?await get('shopping_items','list_id=eq.'+list.id):[];
  items=new Map(lines.filter(r=>r.product_id).map(r=>[r.product_id,r]));
- notes.clear();for(const r of lines)notes.set(r.product_id,noteOf(r));
+ notes.clear();for(const r of lines)restoreLine(r);
  for(const p of products)if(!p.active&&qty(p))p.active=true;
  ready=true;editing=selected=false;$('work').hidden=false;draw();
  message(modified?'Nouveau catalogue · 95 articles. Clique sur Enregistrer.':!apply.hidden?'Ton catalogue actualisé est disponible.':'Coche un article ou indique sa quantité.');
@@ -93,7 +93,7 @@ $('saveCart').onclick=async()=>{
  try{
  cats.forEach((c,i)=>c.display_order=i);products.forEach((p,i)=>p.display_order=i);
  const lines=[];
- cats.forEach(c=>rows(c).forEach(p=>{let r=items.get(p.id);if(r)lines.push({id:r.id,user_id:owner(),product_id:p.id,list_id:list.id,name:p.name+(notes.get(p.id)?.trim()?sep+notes.get(p.id).trim():''),quantity:r.quantity,unit:p.unit,category_name:c.name,display_order:lines.length})}));
+ cats.forEach(c=>rows(c).forEach(p=>{let r=items.get(p.id);if(r)lines.push({id:r.id,user_id:owner(),product_id:p.id,list_id:list.id,name:storedName(p),quantity:r.quantity,unit:p.unit,category_name:c.name,display_order:lines.length})}));
  await put('categories',cats.map(({id,user_id,name,display_order})=>({id,user_id,name,display_order})));
  await put('products',products.map(({id,user_id,category_id,name,unit,usual_quantity,active,display_order})=>({id,user_id,category_id,name,unit,usual_quantity,active,display_order})));
  await put('shopping_lists',[list]);await put('shopping_items',lines);
@@ -183,9 +183,27 @@ function extra(c){
 }
 const notes=new Map();
 const sep=' — ';
-function noteOf(r){return (r.name||'').split(sep).slice(1).join(sep)}
+// Les besoins des menus sont séparés des notes manuscrites dans la ligne sauvegardée.
+const marker='\n⟦SoMiam64⟧';
+function storedName(p){
+ const manual=notes.get(p.id)?.trim()||'',auto=suggestions.get(p.id);
+ return p.name+(manual?sep+manual:'')+(auto?marker+JSON.stringify(auto):'')
+}
+function restoreLine(r){
+ let text=r.name||'';
+ const pos=text.lastIndexOf(marker);
+ if(pos>=0){
+  try{
+   const help=JSON.parse(text.slice(pos+marker.length));
+   if(typeof help==='string'){suggestions.set(r.product_id,help);text=text.slice(0,pos)}
+  }catch{}
+ }
+ const name=products.find(p=>p.id===r.product_id)?.name;
+ const note=text===name?'':name&&text.startsWith(name+sep)?text.slice(name.length+sep.length):text.split(sep).slice(1).join(sep);
+ notes.set(r.product_id,note)
+}
 function noteBox(parent,p){
- const n=element(parent,'textarea');n.rows=['DPH','Ménage'].includes(parent.lastElementChild?.textContent)||p.name==='À prévoir'?5:3;n.placeholder='Précisions pour cette liste · une ligne par produit';
+ const n=element(parent,'textarea');n.rows=['DPH','Ménage'].includes(parent.lastElementChild?.textContent)||p.name==='À prévoir'?5:3;n.placeholder='Note à imprimer · une ligne par produit';
  n.setAttribute('aria-label','Précisions · '+p.name);
  n.value=notes.get(p.id)||'';
  n.oninput=()=>{
@@ -264,10 +282,12 @@ $('prepare').onclick=()=>window.dimanche.open(get,next(profile.shopping_day||1),
  const details=[...r.details].map(([t,n])=>n===1?t:n+' × '+t);
  const extra=details.join(' / ');
  const help=[r.dates.size+' repas',r.portions?r.portions+' portion'+(r.portions>1?'s':'')+' hors recettes':'',extra].filter(Boolean).join(' · ');
+ // Ancienne liste : reconnaître uniquement un détail généré identique.
+ if(extra&&!suggestions.has(p.id)&&notes.get(p.id)===extra)notes.delete(p.id);
  suggestions.set(p.id,help);
  if(!items.has(p.id)){
  setQty(p,r.quantity||Number(p.usual_quantity)||1);added++;
- if(extra)notes.set(p.id,extra)
+ 
  }
  }
  draw();shop.scrollTop=0;
