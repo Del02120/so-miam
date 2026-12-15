@@ -67,6 +67,7 @@ function lock(flag){pending=flag;$('work').inert=flag;$('saveCart').disabled=fla
 const api='/rest/v1/somiam_';
 const get=(table,query)=>request(api+table+'?user_id=eq.'+owner()+'&'+query);
 async function load(date){
+ suggestions.clear();
  ready=false;lock(true);$('work').hidden=true;message('Chargement…');$('trip').value=date;
  try{
  [cats,products]=await Promise.all(['categories','products'].map(t=>get(t,'order=display_order.asc')));
@@ -96,6 +97,7 @@ $('saveCart').onclick=async()=>{
  await put('categories',cats.map(({id,user_id,name,display_order})=>({id,user_id,name,display_order})));
  await put('products',products.map(({id,user_id,category_id,name,unit,usual_quantity,active,display_order})=>({id,user_id,category_id,name,unit,usual_quantity,active,display_order})));
  await put('shopping_lists',[list]);await put('shopping_items',lines);
+ try{localStorage.setItem(lastKey(),list.shopping_date)}catch{}
  modified=false;message('Catalogue et liste enregistrés.');
  }catch(e){message('Sauvegarde incomplète · '+e.message+' · Réessaie avant de fermer.')}
  finally{lock(false)}
@@ -213,6 +215,10 @@ function draw(){
  const n=element(line,'input');n.type='number';n.step='any';n.min=0;n.placeholder='0';n.value=qty(p)||'';n.setAttribute('aria-label','Quantité '+p.name);
  cb.onchange=()=>{setQty(p,cb.checked?Number(p.usual_quantity)||1:0);n.value=qty(p)||'';if(selected)draw()};
  n.oninput=()=>{const q=Math.max(0,Number(n.value)||0);setQty(p,q);cb.checked=!!q};
+ if(suggestions.has(p.id)){
+ line.classList.add('propose');
+ element(root,'small','Prévu · '+suggestions.get(p.id)).className='besoin'
+ }
  if(['Légumes','Conserves légumes','Conserves plat','Yaourts','Activia'].includes(p.name)||['DPH','Ménage'].includes(c.name)||notes.get(p.id))noteBox(root,p);
  n.onchange=()=>{n.value=qty(p)||'';if(selected&&!qty(p))draw()};
  }
@@ -235,7 +241,39 @@ $('filter').onclick=()=>{selected=!selected;editing=false;draw()};
 $('trip').onchange=()=>{if(modified||!$('trip').value){$('trip').value=list?.shopping_date||'';if(modified)message('Enregistre avant de changer de date.');return}load($('trip').value)};
 $('leave').onclick=()=>{if(!pending&&(!modified||confirm('Quitter sans enregistrer ?'))){modified=false;shop.close()}};
 shop.oncancel=e=>{e.preventDefault();$('leave').click()};
-$('prepare').onclick=$('shopping').onclick=()=>{shop.showModal();load(next(profile.shopping_day||1))};
+const suggestions=new Map();
+const lastKey=()=>'somiam-trip-'+owner();
+$('shopping').onclick=()=>{
+ let date=next(profile.shopping_day||1);
+ try{const last=localStorage.getItem(lastKey());if(last&&last>=next(new Date().getDay()))date=last}catch{}
+ shop.showModal();load(date)
+};
+$('prepare').onclick=()=>window.dimanche.open(get,next(profile.shopping_day||1),async(date,rows)=>{
+ shop.showModal();await load(date);if(!ready)return;
+ const norm=window.dimanche.norm,paused=[];
+ let added=0;
+ for(const r of rows){
+ const id=norm(r.name);
+ let p=products.find(x=>x.active&&norm(x.name)===id);
+ if(!p&&products.some(x=>norm(x.name)===id)){paused.push(r.name);continue}
+ if(!p){
+ const aisle=[[/^fruit/,'Fruits'],[/echalote|courgette/,'Légumes'],[/parmesan|fromage/,'Fromages'],[/chorizo/,'Charcuterie'],[/vin blanc/,'Boissons'],[/farine|levure|bouillon|sel|poivre|paprika|maizena|poulain|lentilles|vermicelles|tartiner/,'Épicerie'],[/^pain/,'Pain']].find(([re])=>re.test(id))?.[1]||'Divers';
+ const c=cats.find(x=>x.name===aisle)||cats.find(x=>x.name==='Divers')||cats[0];
+ p=product(c,r.name);products.push(p);change()
+ }
+ const details=[...r.details].map(([t,n])=>n===1?t:n+' × '+t);
+ const extra=details.join(' / ');
+ const help=[r.dates.size+' repas',r.portions?r.portions+' portion'+(r.portions>1?'s':'')+' hors recettes':'',extra].filter(Boolean).join(' · ');
+ suggestions.set(p.id,help);
+ if(!items.has(p.id)){
+ setQty(p,Number(p.usual_quantity)||1);added++;
+ if(extra)notes.set(p.id,extra)
+ }
+ }
+ draw();shop.scrollTop=0;
+ message(added+' article(s) coché(s) en plus. En vert, les suggestions des menus. Vérifie les quantités d’achat et les plats sans fiche puis enregistre.'+(paused.length?' En pause · '+paused.join(', '):''))
+});
+
 $('printCart').onclick=()=>{
  const mode=$('format').selectedIndex;
  if(!mode&&!products.some(p=>p.active&&qty(p)))return message('Coche au moins un article.');
