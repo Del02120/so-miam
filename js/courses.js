@@ -23,7 +23,7 @@ shop.innerHTML=`<header><h2>Mes courses</h2><button id="leave">Retour</button></
 <div class="tools"><label>Courses du <input type="date" id="trip"></label><button id="saveCart" class="green">Enregistrer</button></div>
 <p role="status" id="statusCart"></p>
 <div id="work"><div class="tools"><button id="filter"></button><button id="manage">Organiser</button><button id="newCat">＋ Rayon</button></div>
-<div class="tools"><select id="format" aria-label="Format d’impression"><option>À acheter</option><option>Liste vierge</option><option>Liste complète</option></select><button id="printCart">Imprimer</button></div>
+<div class="tools"><select id="format" aria-label="Format d’impression"><option>À acheter</option><option>Liste vierge</option><option>Liste complète</option></select><label>Taille du texte <select id="printSize"><option>Confort · 14 pt</option><option>Grand texte · 16 pt</option><option>Compact · 10 pt</option></select></label><button id="printCart">Imprimer</button></div>
 <div id="aisles"></div></div>`;
 element(document.head,'style',`
 #shop .line.sort{flex-wrap:wrap}#shop .line.sort span{min-width:120px}
@@ -195,7 +195,7 @@ function restoreLine(r){
  if(pos>=0){
   try{
    const help=JSON.parse(text.slice(pos+marker.length));
-   if(typeof help==='string'){suggestions.set(r.product_id,help);text=text.slice(0,pos)}
+   if(typeof help==='string'||(help?.pieces>0&&typeof help.text==='string')){suggestions.set(r.product_id,help);text=text.slice(0,pos)}
   }catch{}
  }
  const name=products.find(p=>p.id===r.product_id)?.name;
@@ -231,11 +231,13 @@ function draw(){
  const lab=element(line,'label'),cb=element(lab,'input');cb.type='checkbox';cb.checked=qty(p)>0;
  element(lab,'span',p.name+(p.unit==='unité'?'':' · '+p.unit));
  const n=element(line,'input');n.type='number';n.step='any';n.min=0;n.placeholder='0';n.value=qty(p)||'';n.setAttribute('aria-label','Quantité '+p.name);
- cb.onchange=()=>{setQty(p,cb.checked?Number(p.usual_quantity)||1:0);n.value=qty(p)||'';if(selected)draw()};
+ cb.onchange=()=>{setQty(p,cb.checked?suggestions.get(p.id)?.pieces||Number(p.usual_quantity)||1:0);n.value=qty(p)||'';if(selected)draw()};
  n.oninput=()=>{const q=Math.max(0,Number(n.value)||0);setQty(p,q);cb.checked=!!q};
  if(suggestions.has(p.id)){
  line.classList.add('propose');
- element(root,'small','Prévu · '+suggestions.get(p.id)).className='besoin'
+ const hint=suggestions.get(p.id);
+ const text=hint.pieces?[(!hint.removed&&qty(p)!==hint.pieces?'Besoin · '+hint.pieces:''),hint.text].filter(Boolean).join(' · '):'Prévu · '+hint;
+ if(text)element(root,'small',text).className='besoin'
  }
  if(['Légumes','Conserves légumes','Conserves plat','Yaourts','Activia'].includes(p.name)||['DPH','Ménage'].includes(c.name)||notes.get(p.id))noteBox(root,p);
  n.onchange=()=>{n.value=qty(p)||'';if(selected&&!qty(p))draw()};
@@ -284,11 +286,21 @@ $('prepare').onclick=()=>window.dimanche.open(get,next(profile.shopping_day||1),
  const help=[r.dates.size+' repas',r.portions?r.portions+' portion'+(r.portions>1?'s':'')+' hors recettes':'',extra].filter(Boolean).join(' · ');
  // Ancienne liste : reconnaître uniquement un détail généré identique.
  if(extra&&!suggestions.has(p.id)&&notes.get(p.id)===extra)notes.delete(p.id);
- suggestions.set(p.id,help);
+ const old=suggestions.get(p.id);
+ if(r.pieces){
+ const auto=typeof old==='string'?Number(p.usual_quantity)||1:old?.pieces;
+ if(items.has(p.id)&&((old?.removed&&qty(p)===0)||(qty(p)>0&&qty(p)===auto&&auto!==r.quantity)))setQty(p,r.quantity);
+ suggestions.set(p.id,{pieces:r.quantity,text:extra})
+ }else suggestions.set(p.id,help);
  if(!items.has(p.id)){
  setQty(p,r.quantity||Number(p.usual_quantity)||1);added++;
  
  }
+ }
+ for(const [id,old] of suggestions){
+ if(!old?.pieces||old.removed||rows.some(r=>norm(r.name)===norm(products.find(p=>p.id===id)?.name)))continue;
+ const p=products.find(p=>p.id===id);
+ if(p&&qty(p)===old.pieces){setQty(p,0);suggestions.set(id,{pieces:old.pieces,text:'Absent des menus',removed:true})}
  }
  draw();shop.scrollTop=0;
  message(added+' article(s) coché(s) en plus. En vert, les suggestions des menus. Vérifie les quantités d’achat et les plats sans fiche puis enregistre.'+(paused.length?' En pause · '+paused.join(', '):''))
@@ -299,16 +311,30 @@ $('printCart').onclick=()=>{
  if(!mode&&!products.some(p=>p.active&&qty(p)))return message('Coche au moins un article.');
  const w=window.open('','_blank');if(!w)return message('Autorise la fenêtre d’impression dans le navigateur.');
  const d=w.document;d.title='So’Miam '+list.shopping_date;
- element(d.head,'style',`@page{size:A4 portrait;margin:9mm}body{font:10pt Arial;color:black;margin:0}main{columns:3;column-gap:5mm}h2{font-size:14pt}section{break-inside:avoid;margin-bottom:2mm}h3{font-size:10pt;border-bottom:1px solid;margin:0 0 1mm}div{display:flex;gap:1mm;align-items:center;min-height:5mm;break-inside:avoid;overflow-wrap:anywhere}div:before{content:'';border:1px solid;width:3mm;height:3mm;flex:none}b{margin-left:auto;white-space:nowrap} @media screen{body{max-width:800px;margin:30px auto}}`);
+ const [pt,columns,height,check]=[[14,3,7.2,4.6],[16,2,8.5,5],[10,3,5,3]][$('printSize').selectedIndex]||[14,3,7.2,4.6];
+ element(d.head,'style',`
+ @page{size:A4 portrait;margin:10mm}
+ *{box-sizing:border-box}
+ body{font:${pt}pt/1.16 Arial,sans-serif;color:#111;margin:0}
+ main{columns:${columns};column-gap:5mm;column-rule:.25mm solid #bbb}
+ h2{font-size:${pt+4}pt;margin:0 0 4mm}
+ section{break-inside:avoid;margin:0 0 2.5mm}
+ h3{font-size:${pt+1}pt;line-height:1.15;border-bottom:.45mm solid #222;margin:0 0 1mm;padding-bottom:.6mm;break-after:avoid;overflow-wrap:anywhere}
+ div{display:flex;align-items:center;gap:1.4mm;min-height:${height}mm;break-inside:avoid;overflow-wrap:anywhere;padding:.35mm 0}
+ div:before{content:'';border:.35mm solid #333;width:${check}mm;height:${check}mm;flex:none;box-sizing:border-box}
+ b{margin-left:auto;font-variant-numeric:tabular-nums;max-width:40%;text-align:right}
+ div.blank:after{content:'';flex:1;border-bottom:.25mm solid #777;height:${check}mm}
+ @media screen{body{width:190mm;margin:10mm auto}}
+ `);
  element(d.body,'h2','So’Miam · '+(mode===1?'Liste vierge':list.shopping_date.split('-').reverse().join('/')));
  const main=element(d.body,'main');
  for(const c of cats){const ps=rows(c).filter(p=>mode||qty(p));if(!ps.length&&!mode)continue;
  const box=element(main,'section');element(box,'h3',c.name);
  for(const p of ps){if(mode!==1&&p.name==='À prévoir'&&notes.get(p.id)?.trim()){for(const t of notes.get(p.id).split('\n'))if(t.trim())element(box,'div',t.trim());continue}
  const row=element(box,'div',p.name+(mode!==1&&notes.get(p.id)?.trim()?' · '+notes.get(p.id).trim().split('\n').join(' / '):''));element(row,'b',mode===1||!qty(p)?'____':qty(p).toLocaleString('fr-FR')+(p.unit==='unité'?'':' '+p.unit))}
- if(!ps.length)element(box,'div','________________');
+ if(!ps.length)element(box,'div').className='blank';
  }
- for(let i=0;i<4;i++)element(main,'div','________________');
+ for(let i=0;i<4;i++)element(main,'div').className='blank';
  w.focus();w.print();
 };
 })();

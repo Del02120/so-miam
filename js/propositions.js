@@ -105,6 +105,16 @@ function group(meals){
  for(const article of combo||[aliases.find(([re])=>re.test(norm(name)))?.[1]||name]){
  const id=norm(article),row=map.get(id)||{name:article,dates:new Set(),details:new Map()};
  row.dates.add(m.d+'-'+m.j);
+ if(!f.recipe&&['yaourts','yaourt eve','activia','compotes','fruits'].includes(id)){
+ const pieces=Number(raw.match(/^(\d+)\s+(?!g\b|ml\b|kg\b)/i)?.[1]||1)*f.count;
+ row.quantity=(row.quantity||0)+pieces;
+ row.pieces=true;
+ if(id==='activia'&&norm(name)!==id){
+ const flavour=name.replace(/^activia\s*/i,'');
+ row.details.set(flavour,(row.details.get(flavour)||0)+pieces)
+ }
+ map.set(id,row);continue
+ }
  if(!f.recipe&&id===norm('Émincés de poulet')&&/paprika|curry/.test(norm(raw))){
  row.boxes??=new Map();
  const flavour=norm(raw).includes('curry')?'Curry':'Paprika';
