@@ -105,10 +105,23 @@ function group(meals){
  for(const article of combo||[aliases.find(([re])=>re.test(norm(name)))?.[1]||name]){
  const id=norm(article),row=map.get(id)||{name:article,dates:new Set(),details:new Map()};
  row.dates.add(m.d+'-'+m.j);
+ if(!f.recipe&&id===norm('Émincés de poulet')&&/paprika|curry/.test(norm(raw))){
+ row.boxes??=new Map();
+ const flavour=norm(raw).includes('curry')?'Curry':'Paprika';
+ row.boxes.set(flavour,(row.boxes.get(flavour)||0)+f.count);
+ map.set(id,row);continue
+ }
  const label=(combo?'Pour '+raw:raw)+(f.text.startsWith('?')?' (facultatif)':'');
  if(!f.recipe&&norm(raw)===id&&!f.text.startsWith('?'))row.portions=(row.portions||0)+f.count;
  else row.details.set(label,(row.details.get(label)||0)+(f.recipe?1:f.count));
  map.set(id,row)
+ }
+ }
+ for(const row of map.values())if(row.boxes){
+ row.quantity=0;
+ for(const [flavour,n] of row.boxes){
+ const q=Math.ceil(n/2);row.quantity+=q;
+ row.details.set(flavour+' · '+q+(q===1?' boîte':' boîtes'),1)
  }
  }
  return [...map.values()]
@@ -129,58 +142,145 @@ el(document.head,'style',`
 #shop .propose{background:#edf3df;border-radius:10px;padding:6px}
 #shop small.besoin{display:block;padding:5px 10px;color:#405939}
 `);
+el(document.head,'style',`
+#dimanche{width:min(94vw,640px);overflow:auto}
+#dimanche .sem,#dimanche .raccourcis{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0}
+#dimanche .sem{padding:10px;background:#e6eed7;border-radius:18px;text-align:center}
+#dimanche .sem button{min-width:42px}
+#dimanche .sem small{display:block;font-size:15px;margin-top:3px}
+#dimanche .raccourcis button{flex:1}
+#dimanche details{margin:8px 0;padding:10px 12px}
+#dimanche summary{font-size:16px}
+#dimanche .cases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#dimanche .cases label{display:flex;align-items:center;gap:8px;background:white;padding:10px;border-radius:13px;font-size:16px;margin:0;cursor:pointer;overflow-wrap:anywhere}
+#dimanche .cases label:has(:checked){background:#e6eed7}
+#dimanche .cases input{width:21px;height:21px;flex:none;accent-color:#30583c}
+#dimanche h3{margin:12px 0 6px}
+#dimanche .choixMenu{background:#fce5dc;border-radius:16px;padding:8px}
+#dimanche button:disabled{opacity:.6}
+#dimanche [hidden]{display:none}
+@media(max-width:440px){#dimanche button{font-size:15px;padding:8px}#dimanche .cases label{font-size:14px;padding:8px}#dimanche .sem{font-size:15px}}
+`);
+const monday=d=>add(d,-((new Date(d).getUTCDay()+6)%7));
+function choice(t){
+ const s=t.trim().replace(/^\?/,'');
+ const key=norm(s);
+ for(const [re,label] of [[/^eminces de poulet.*paprika/,'Poulet paprika'],[/^eminces de poulet.*curry/,'Poulet curry'],[/^(1 petite )?endive/,'Endive'],[/^ratatouille/,'Ratatouille'],[/^fondue de poireaux/,'Fondue de poireaux'],[/^(\d+ )?(œuf|oeuf)s?$/,'Œufs']])if(re.test(key))return label;
+ return s
+}
+function picked(meals,selected){
+ const out=meals.map(m=>({...m,food:m.food.filter(f=>!f.text.includes('|'))}));
+ const groups=new Map();
+ meals.forEach((m,index)=>m.food.forEach(f=>{
+ if(!f.text.includes('|'))return;
+ const choices=new Map(f.text.split('|').map(t=>[norm(choice(t)),t.trim()]).filter(([key])=>selected.has(key)));
+ if(!choices.size)return;
+ const ids=[...choices.keys()].sort(),key=JSON.stringify(ids);
+ if(!groups.has(key))groups.set(key,{ids,entries:[]});
+ groups.get(key).entries.push({index,f,choices})
+ }));
+ for(const {ids,entries} of groups.values()){
+ for(let i=0;i<Math.max(ids.length,entries.length);i++){
+ const {index,f,choices}=entries[i%entries.length];
+ out[index].food.push({...f,text:choices.get(ids[i%ids.length])})
+ }
+ }
+ return out
+}
 function open(get,date,merge){
  const dlg=el(document.body,'dialog');dlg.id='dimanche';dlg.setAttribute('aria-label','Préparer mes courses');
  dlg.onclose=()=>dlg.remove();
- const head=el(dlg,'header');el(head,'h2','Préparer mes courses');const close=el(head,'button','Retour');close.onclick=()=>dlg.close();
- el(dlg,'p','Tu changes de jour de courses ? Les dates des repas restent les mêmes.');
+ const head=el(dlg,'header');el(head,'h2','Préparer mes courses');
+ const button=(p,t,fn)=>{const b=el(p,'button',t);b.onclick=fn;return b};
+ button(head,'Retour',()=>dlg.close());
+ const bar=el(dlg,'div');bar.className='sem';
+ const prev=button(bar,'‹',()=>shift(-7));prev.setAttribute('aria-label','Semaine précédente');
+ const center=el(bar,'div'),weekName=el(center,'strong'),period=el(center,'small');
+ button(bar,'›',()=>shift(7)).setAttribute('aria-label','Semaine suivante');
+ const dates=el(dlg,'details'),summary=el(dates,'summary');
  function field(title,date,index){
- const box=el(dlg,'div');box.className='dates';el(box,'span',title);
+ const box=el(dates,'div');box.className='dates';el(box,'span',title);
  const input=el(box,'input');input.type='date';input.value=date;input.setAttribute('aria-label',title);
  if(index==null)return input;
  const s=el(box,'select');s.setAttribute('aria-label',title+' · repas');titles.forEach((t,i)=>s.add(new Option(t,i)));s.selectedIndex=index;return [input,s];
  }
- const trip=field('Jour des courses',date),[a,x]=field('Premier repas à prévoir',date,1),[b,y]=field('Dernier repas à prévoir',add(date,7),0);
+ const trip=field('Jour des courses',date),[a,x]=field('Premier repas à prévoir',monday(date),1),[b,y]=field('Dernier repas à prévoir',add(monday(date),7),0);
+ const tools=el(dlg,'div');tools.className='raccourcis';
+ const pres=button(tools,'Présences',()=>visit('presence'));
+ const menus=button(tools,'Mes menus',()=>{links.hidden=!links.hidden});
+ const links=el(dlg,'div');links.className='raccourcis choixMenu';links.hidden=true;
+ button(links,'Menu familial',()=>visit('family'));button(links,'Mon menu personnel',()=>visit('personal'));
  const notice=el(dlg,'p');notice.setAttribute('role','status');
- const body=el(dlg,'div'),go=el(dlg,'button');go.className='green';
- let meals;
- function reset(){meals=null;body.replaceChildren();go.textContent='Vérifier mes menus';notice.textContent='Les deux repas indiqués sont inclus.'}
- reset();[a,b,x,y].forEach(t=>t.onchange=reset);
+ const body=el(dlg,'div'),go=button(dlg,'Préparer ma liste',async()=>{
+ if(!meals){await refresh();return}
+ if(!trip.value){dates.open=true;trip.focus();return}
+ const rows=group(picked(meals,selected));
+ if(!rows.length){notice.textContent='Aucun produit trouvé. Vérifie les présences.';return}
+ dlg.close();await merge(trip.value,rows)
+ });go.className='green';
+ let anchor,meals,revision=0,initial=true;
+ const memory=new Map();let selected=new Set();
+ function visit(kind){
+ links.hidden=true;
+ const target=monday(a.value);
+ if(kind==='personal')window.ouvrirPersoCourses(target,refresh);
+ else window.ouvrirFamilleCourses(target,kind==='presence',refresh)
+ }
+ function shift(n){
+ if(!trip.value||!a.value||!b.value){dates.open=true;return}
+ for(const input of [trip,a,b])input.value=add(input.value,n);
+ refresh()
+ }
+ function compact(){summary.textContent=trip.value?'Courses du '+fr(trip.value)+' · Modifier les dates':'Choisir la date des courses'}
  function preview(){
- body.replaceChildren();
- const choices=el(body,'div'),summary=el(body,'div');
- const counts=titles.map((t,i)=>meals.filter(m=>m.j===i).length);
- notice.textContent=counts.map((n,i)=>n+' '+(n>1?['petits déjeuners','déjeuners','dîners']:['petit déjeuner','déjeuner','dîner'])[i]).join(' · ');
- let box;
- for(const m of meals){
- if(!m.j||!box){box=el(summary,'details');el(box,'summary',fr(m.d))}
- el(box,'p',titles[m.j]+' · '+(m.info.join(' + ')||'Aucun repas confirmé')).style.fontWeight='bold';
- for(const w of m.warnings)el(box,'p',w).className='warn';
- const p=el(box,'p'),update=()=>p.textContent=m.food.map(f=>f.text.includes('|')?'À choisir':f.text.replace(/^\?/,'')).join(' · ');
- update();
- for(const f of m.food)if(f.text.includes('|')){
- if(!choices.childElementCount){el(choices,'h3','Mes choix pour la liste');el(choices,'p','Ces choix servent uniquement aux courses. Pour les garder dans tes menus, utilise Mes choix du dimanche.')}
- const label=el(choices,'label',fr(m.d)+' · '+titles[m.j]),s=el(label,'select');s.style.width='100%';
- s.add(new Option('Choisir…',''));const orig=f.text;orig.split('|').forEach(t=>s.add(new Option(t.trim(),t.trim())));
- s.onchange=()=>{f.text=s.value||orig;update()}
+ const options=new Map();
+ for(const m of meals)for(const f of m.food)if(f.text.includes('|')){
+ for(const part of f.text.split('|')){const label=choice(part);options.set(norm(label),label)}
  }
+ const key=a.value+'-'+b.value;
+ selected=memory.get(key)||new Set();memory.set(key,selected);
+ notice.textContent=options.size?'Coche tes envies une seule fois pour toute la période.':'Tes menus sont prêts.';
+ if(!options.size)return;
+ const grid=el(body,'div');grid.className='cases';
+ for(const [id,label] of options){
+ const l=el(grid,'label'),cb=el(l,'input');cb.type='checkbox';cb.checked=selected.has(id);el(l,'span',label);
+ cb.onchange=()=>{if(cb.checked)selected.add(id);else selected.delete(id)}
  }
- summary.before(el(body,'p','Ouvre un jour pour vérifier les présences et les plats. Les personnes à préciser ne sont pas comptées.'));
- el(body,'p','Ta liste sera complétée en conservant tes choix, même les articles décochés. Vérifie les anciennes lignes si tu changes de période. Les nouveaux produits seront ajoutés au catalogue à l’enregistrement.');
- go.textContent='Préparer ma liste';
+ el(body,'small','Les options non cochées ne seront pas ajoutées. Tes menus restent inchangés.')
  }
- go.onclick=async()=>{
- if(!trip.value||!a.value||!b.value||days(a.value,b.value)*3+y.selectedIndex-x.selectedIndex<0){notice.textContent='Vérifie les dates et l’ordre des repas.';return}
- if(days(a.value,b.value)>30){notice.textContent='Choisis une période de 31 jours maximum.';return}
- const empty=Array.from(body.querySelectorAll('select')).find(s=>!s.value);
- if(empty){empty.focus();notice.textContent='Il reste un choix à faire.';return}
- if(meals){const rows=group(meals);if(!rows.length){notice.textContent='Aucun produit trouvé. Vérifie les présences.';return}dlg.close();await merge(trip.value,rows);return}
- const controls=dlg.querySelectorAll('button,input,select');controls.forEach(t=>t.disabled=true);notice.textContent='Lecture des menus…';
- try{meals=await plan(get,a.value,b.value,x.selectedIndex,y.selectedIndex);preview();dlg.scrollTop=0}
- catch(e){meals=null;notice.textContent='Lecture impossible. '+e.message}
- finally{controls.forEach(t=>t.disabled=false)}
- };
- dlg.showModal()
+ async function refresh(){
+ const ticket=++revision;
+ meals=null;body.replaceChildren();links.hidden=true;compact();
+ go.disabled=pres.disabled=menus.disabled=true;
+ if(!a.value||!b.value||days(a.value,b.value)*3+y.selectedIndex-x.selectedIndex<0||days(a.value,b.value)>30){
+ notice.textContent='Vérifie la période et l’ordre des repas (31 jours maximum).';dates.open=true;return
+ }
+ notice.textContent='Lecture des menus…';
+ try{
+ if(!anchor){
+ const cycles=await get('menu_cycles','menu_type=eq.familial&active=eq.true');
+ if(ticket!==revision)return;
+ anchor=cycles.find(c=>c.menu_type==='familial')?.start_date;
+ if(!anchor)throw Error('Vérifie le menu familial.');
+ if(initial&&a.value<anchor){
+ const delta=days(a.value,anchor);
+ a.value=anchor;b.value=add(anchor,7);trip.value=add(date,delta);compact()
+ }
+ initial=false
+ }
+ const start=monday(a.value),offset=Math.floor(days(anchor,start)/7);
+ weekName.textContent=offset<0?'Avant le cycle familial':'Semaine '+(offset%4+1)+' sur 4';
+ period.textContent=fr(start)+' – '+fr(add(start,6));
+ prev.disabled=start<=anchor;
+ pres.disabled=offset<0;menus.disabled=false;
+ const data=await plan(get,a.value,b.value,x.selectedIndex,y.selectedIndex);
+ if(ticket!==revision||!dlg.open)return;
+ meals=data;preview();go.textContent='Préparer ma liste';go.disabled=false
+ }catch(e){if(ticket===revision){notice.textContent='Lecture impossible. '+e.message;go.textContent='Réessayer';go.disabled=false}}
+ }
+ trip.onchange=()=>{initial=false;compact()};
+ for(const t of [a,b,x,y])t.onchange=()=>{initial=false;refresh()};
+ dlg.showModal();return refresh()
 }
 return {open,norm}
 })();

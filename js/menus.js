@@ -235,6 +235,9 @@ function draw(){
  });
  });
 }
+window.ouvrirPersoCourses=(target,done)=>{
+ start=target;opened=0;panel.addEventListener('close',done,{once:true});panel.showModal();run(load)
+};
 $('myMenus').onclick=()=>{start=monday();opened=0;panel.showModal();run(load)};
 $('leaveMenu').onclick=()=>{
  if(locked)return;

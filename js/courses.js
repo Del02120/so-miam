@@ -266,7 +266,7 @@ $('prepare').onclick=()=>window.dimanche.open(get,next(profile.shopping_day||1),
  const help=[r.dates.size+' repas',r.portions?r.portions+' portion'+(r.portions>1?'s':'')+' hors recettes':'',extra].filter(Boolean).join(' · ');
  suggestions.set(p.id,help);
  if(!items.has(p.id)){
- setQty(p,Number(p.usual_quantity)||1);added++;
+ setQty(p,r.quantity||Number(p.usual_quantity)||1);added++;
  if(extra)notes.set(p.id,extra)
  }
  }

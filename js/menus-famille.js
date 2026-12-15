@@ -9,7 +9,7 @@ const personal=$('myMenus').onclick;
 let monday,cycle,profiles,templates,overrides,presences,offset,rules,loading=false,inside=false,openedDay=0;
 function btn(p,t,f){const b=el(p,'button',t);b.onclick=f;return b}
 function row(p){const a=el(p,'div');a.className='fmrow';return a}
-function back(){if(loading)return;if(inside){inside=false;draw()}else dlg.close()}
+function back(){if(loading)return;if(retourCourses){dlg.close();return}if(inside){inside=false;draw()}else dlg.close()}
 btn(head,'Retour',back);dlg.oncancel=e=>{e.preventDefault();back()};
 const weeklyButton=btn($('panel'),'Présences de la semaine',()=>{if(!busy&&!dirty)openFamily(true);else $('notice').textContent='Enregistre tes profils avant de continuer.'});
 $('panel').insertBefore(weeklyButton,$('people'));
@@ -61,13 +61,19 @@ $('myMenus').onclick=()=>{
  const bar=row(area);btn(bar,'Mon menu personnel',()=>{dlg.close();personal()});btn(bar,'Menu familial',()=>openFamily(false));dlg.showModal()
 };
 const cycles=()=>read('menu_cycles','menu_type=eq.familial&active=eq.true');
-function openFamily(showPresence){
+let retourCourses=false;
+window.ouvrirFamilleCourses=(target,showPresence,done)=>{
+ retourCourses=showPresence;openedDay=0;
+ dlg.addEventListener('close',()=>{retourCourses=false;done()},{once:true});
+ openFamily(showPresence,target)
+};
+function openFamily(showPresence,target){
  if(!dlg.open)dlg.showModal();inside=false;title.textContent='Menu familial';area.replaceChildren();
  run(async()=>{
  const found=await cycles();if(!found.length)return importer();
  if(found.length!==1||found[0].weeks_count!==4)throw Error('Cycle à vérifier.');
  cycle=found[0];
- const now=new Date(),date=plus(iso(now),1-now.getDay());
+ const now=new Date(),date=target||plus(iso(now),1-now.getDay());
  const start=date<cycle.start_date?cycle.start_date:date;
  await load(start);if(showPresence)presence()
  })
@@ -116,7 +122,7 @@ const status=(p,i)=>specific(p,i)?.status||usual(p,i);
 const norm=s=>String(s).trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const same=(p,s)=>norm(p.name)===norm(s);
 function presence(){
- inside=true;clear('Du '+label(monday)+' au '+label(plus(monday,6))+' · Chaque choix est enregistré pour ce repas uniquement.');
+ inside=true;title.textContent='Présences';clear('Du '+label(monday)+' au '+label(plus(monday,6))+' · Chaque choix est enregistré pour ce repas uniquement.');
  if(!profiles.length)el(area,'p','Enregistre d’abord tes profils dans Ma famille.');
  for(let j=0;j<7;j++){
  const box=el(area,'details');box.open=j===openedDay;el(box,'summary',days[j]+' · '+label(plus(monday,j)));
@@ -142,7 +148,7 @@ function presence(){
  }
  }
  }
- btn(area,'Retour au menu',back);
+ btn(area,retourCourses?'Retour aux courses':'Retour au menu',back);
 }
 function getMeal(i){
  const type=templates.find(t=>t.day_number===1+Math.floor(i/2)&&t.meal_type===slot(i));
