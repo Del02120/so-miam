@@ -24,7 +24,7 @@ shop.innerHTML=`<header><h2>Mes courses</h2><button id="leave">Retour</button></
 <p role="status" id="statusCart"></p>
 <div id="work"><div class="tools"><button id="filter"></button><button id="manage">Organiser</button><button id="newCat">＋ Rayon</button></div>
 <div class="tools"><select id="format" aria-label="Format d’impression"><option>À acheter</option><option>Liste vierge</option><option>Liste complète</option></select><label>Taille du texte <select id="printSize"><option>Confort · 14 pt</option><option>Grand texte · 16 pt</option><option>Compact · 10 pt</option></select></label><button id="printCart">Imprimer</button></div>
-<div id="aisles"></div></div>`;
+<button id="emptyCart" style="color:#913c2b" hidden>Vider cette liste</button><div id="aisles"></div></div>`;
 element(document.head,'style',`
 #shop .line.sort{flex-wrap:wrap}#shop .line.sort span{min-width:120px}
 #shop textarea{width:100%;font:16px system-ui;color:inherit;padding:10px;border:1px solid #d5dacb;border-radius:12px}
@@ -218,7 +218,7 @@ function noteBox(parent,p){
 function draw(){
  apply.hidden=!products.some(p=>p.active&&['Yaourts AS','Yaourt Valentin','Biscuits Val','Pain Valentin','Barres Valentin','Yaourt Sylvain'].includes(p.name));
 
- const root=$('aisles');root.replaceChildren();count();$('newCat').hidden=!editing;$('manage').textContent=editing?'Terminer':'Organiser';
+ $('emptyCart').hidden=!editing||!items.size; const root=$('aisles');root.replaceChildren();count();$('newCat').hidden=!editing;$('manage').textContent=editing?'Terminer':'Organiser';
  for(const c of cats){
  const all=rows(c),shown=all.filter(p=>!selected||qty(p)>0);
  if(selected&&!shown.length)continue;
@@ -256,6 +256,25 @@ function draw(){
  }
 }
 $('newCat').onclick=()=>{const name=prompt('Nom du rayon')?.trim();if(name){cats.push(category(name));change();draw()}};
+$('emptyCart').onclick=async()=>{
+ if(!ready||pending||!editing||!items.size)return;
+ shop.scrollTop=0;
+ if(modified)return message('Enregistre tes modifications ou rouvre la liste enregistrée avant de la vider.');
+ const user=owner(),id=list.id,date=list.shopping_date,label=date.split('-').reverse().join('/');
+ if(!id||list.user_id!==user||date!==$('trip').value)return message('Rouvre la liste pour vérifier sa date.');
+ if(!confirm('Vider définitivement la liste du '+label+' ? Toutes les coches, quantités et notes de cette liste seront effacées. Le catalogue et les autres dates seront conservés.'))return;
+ lock(true);message('Suppression en cours…');
+ try{
+ const query='list_id=eq.'+encodeURIComponent(id);
+ await request(api+'shopping_items?user_id=eq.'+encodeURIComponent(user)+'&'+query,'DELETE');
+ if(owner()!==user||list.id!==id)throw Error();
+ const left=await get('shopping_items',query+'&select=id&limit=1');
+ if(!Array.isArray(left)||left.length)throw Error();
+ items.clear();notes.clear();suggestions.clear();selected=editing=modified=false;draw();
+ message('Liste du '+label+' vidée. Ton catalogue est conservé.');
+ }catch(e){ready=false;$('work').hidden=true;message('Suppression non confirmée. Ferme et rouvre Mes courses pour vérifier la liste.')}
+ finally{lock(false)}
+};
 $('manage').onclick=()=>{editing=!editing;selected=false;draw()};
 $('filter').onclick=()=>{selected=!selected;editing=false;draw()};
 $('trip').onchange=()=>{if(modified||!$('trip').value){$('trip').value=list?.shopping_date||'';if(modified)message('Enregistre avant de changer de date.');return}load($('trip').value)};
