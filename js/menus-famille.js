@@ -298,6 +298,27 @@ function draw(){
  for(const i of [j*2,j*2+1]){
  const card=el(pair,'div');card.className='fmcard';const {meal,ex}=getMeal(i),data=describe(i,meal);
  const h=row(card);el(h,'h3',i%2?'Dîner':'Déjeuner');const reception=invites[when(i)+'-'+slot(i)];
+ const k=when(i)+'-'+slot(i);
+ const pick=()=>run(()=>window.repasRecettes.picker({k,area,people:profiles,rows:presences,btn,run,back,reload:()=>load(monday),show(){
+   inside=true;openedDay=j;title.textContent='Mes recettes';clear(days[j]+' '+label(when(i))+' · '+(i%2?'Dîner':'Déjeuner'))
+ }}));
+ if(reception?.plan){
+   el(card,'strong','Repas familial · '+reception.count+' à table');
+   el(card,'p',reception.who||'Vérifie les présences.');
+   const personal=profiles.filter(p=>p.personal_menu&&!reception.ids.includes(p.id)&&status(p,i)==='menu_personnel');
+   if(personal.length)el(card,'p','Menu personnel · '+personal.map(p=>p.name).join(', '));
+   for(const x of reception.dishes){
+     if(!reception.count||x.missing)el(card,'p',x.name);
+     window.repasRecettes.recipeInfo(card,x,reception.count)
+   }
+   btn(card,'Mes recettes',pick);
+   btn(card,'Rétablir le repas précédent',()=>{
+     if(confirm('Retrouver le menu et les présences sans ce choix de recette ?'))run(async()=>{
+       await window.repasRecettes.remove(k,reception.plan);openedDay=j;await load(monday)
+     })
+   });
+   continue
+ }
  if(reception){
    el(card,'strong','Je reçois · '+reception.count+' à table');
    el(card,'p',reception.who);
@@ -320,6 +341,7 @@ function draw(){
  }
  if(data.note)el(card,'p',data.note);if(data.pending)el(card,'p',data.pending);
  if(data.lines.length){const ul=el(card,'ul');data.lines.forEach(s=>el(ul,'li',s));}
+ btn(card,'Mes recettes',pick);
  if(i%2===0)btn(card,'Composer le déjeuner',()=>composeLunch(i));
  if(ex)btn(card,'Rétablir le repas type',()=>{if(confirm('Rétablir le repas habituel ?'))run(async()=>{
  await request(prefix+'menu_exceptions?id=eq.'+ex.id+'&user_id=eq.'+uid()+'&menu_type=eq.familial','DELETE');openedDay=j;await load(monday)

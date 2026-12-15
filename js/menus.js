@@ -203,7 +203,7 @@ function draw(){
  const special=exceptions[i]&&exceptions[i].notes!=='inherit';
  const heading=element(v,'div');heading.className='mealTitle';
  element(heading,'strong',title);
- if(receptionAt(i)?.personal){element(v,'p','Je reçois · '+receptionAt(i).lines.join(' · '));return}
+ if(receptionAt(i)?.personal){element(v,'p',(receptionAt(i).plan?'Repas familial · ':'Je reçois · ')+receptionAt(i).lines.join(' · '));return}
  const pen=button(heading,'',()=>{opened=j;edit(i)});
  pen.setAttribute('aria-label','Modifier · '+day+' · '+title);
  pen.title='Modifier le repas';

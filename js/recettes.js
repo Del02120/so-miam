@@ -217,5 +217,5 @@ function open(id){
 }
 $('openBook').onclick=()=>open();
 document.querySelectorAll('[data-book]').forEach(x=>x.onclick=()=>open(x.dataset.book));
-return {selector}
+return {selector,ingredients,step}
 })();

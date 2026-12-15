@@ -200,11 +200,11 @@ window.receptions=(()=>{
      edit();notice.textContent='Invitation enregistrée · '+v.ids.map(groupName).join(', ');
    }),true)
  }
- async function week(a,b){
-   const {db:data}=await read(),result={};
+ async function week(a,b,snapshot){
+   const {db:data}=snapshot||await read(),result={};
    const events=data.events.filter(x=>x.a<=b&&x.b>=a);
    if(!events.length)return result;
-   const [people,dates]=await Promise.all([profiles(),presence(a,b)]);
+   const [people,dates]=snapshot?[snapshot.people,snapshot.rows]:await Promise.all([profiles(),presence(a,b)]);
    for(const v of events)for(const [k,m] of Object.entries(v.meals)){
      if(k.slice(0,10)<a||k.slice(0,10)>b)continue;
      const info=calculate(people,dates,k,m);
