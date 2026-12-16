@@ -97,7 +97,7 @@ $('saveCart').onclick=async()=>{
  const lines=[];
  cats.forEach(c=>rows(c).forEach(p=>{let r=items.get(p.id);if(r)lines.push({id:r.id,user_id:owner(),product_id:p.id,list_id:list.id,name:storedName(p),quantity:r.quantity,unit:p.unit,category_name:c.name,display_order:lines.length})}));
  await put('categories',cats.map(({id,user_id,name,display_order})=>({id,user_id,name,display_order})));
- await put('products',products.map(({id,user_id,category_id,name,unit,usual_quantity,active,display_order})=>({id,user_id,category_id,name,unit,usual_quantity,active,display_order})));
+ await put('products',products.map(({id,user_id,category_id,name,unit,usual_quantity,active,display_order,pack_size,pack_unit})=>({id,user_id,category_id,name,unit,usual_quantity,active,display_order,pack_size:pack_size??null,pack_unit:pack_unit??null})));
  await put('shopping_lists',[list]);await put('shopping_items',lines);
  try{localStorage.setItem(lastKey(),list.shopping_date)}catch{}
  modified=false;message('Catalogue et liste enregistrés.');
@@ -119,10 +119,40 @@ function move(box,a,obj,sub){
  }}
 function rename(o){const n=prompt('Nom',o.name)?.trim();if(n){o.name=n;change();draw()}}
 function edit(p){
- const name=prompt('Article',p.name)?.trim();if(!name)return;
- const q=Number(prompt('Quantité habituelle',p.usual_quantity)?.replace(',','.'));if(!(q>0&&Number.isFinite(q)))return;
- const unit=prompt('Unité',p.unit)?.trim();if(!unit)return;
- Object.assign(p,{name,usual_quantity:q,unit});change();draw()
+ const name=prompt('Article',p.name)?.trim();
+ if(!name)return;
+
+ const q=Number(prompt('Quantité habituelle à acheter',p.usual_quantity)?.replace(',','.'));
+ if(!(q>0&&Number.isFinite(q)))return;
+
+ const unit=prompt('Unité d’achat : paquet, boîte, unité, kg…',p.unit)?.trim();
+ if(!unit)return;
+
+ const raw=prompt('Contenu d’un emballage (laisser vide si aucun conditionnement)',p.pack_size??'');
+ if(raw===null)return;
+
+ let pack_size=null,pack_unit=null;
+
+ if(raw.trim()!==''){
+  pack_size=Number(raw.replace(',','.'));
+  if(!Number.isFinite(pack_size)||pack_size<=0){
+   alert('Indique une quantité supérieure à zéro.');
+   return;
+  }
+
+  const type=prompt('Unité du contenu : portions, g ou ml',p.pack_unit||'portions');
+  if(type===null)return;
+  pack_unit=type.trim().toLowerCase();
+
+  if(!['portions','g','ml'].includes(pack_unit)){
+   alert('Choisis portions, g ou ml.');
+   return;
+  }
+ }
+
+ Object.assign(p,{name,usual_quantity:q,unit,pack_size,pack_unit});
+ change();
+ draw();
 }
 const key=s=>s.trim().toLocaleLowerCase('fr');
 function arrange(p,c,before){
