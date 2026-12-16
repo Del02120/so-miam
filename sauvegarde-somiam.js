@@ -6,7 +6,7 @@ if (!panel || document.getElementById('somiam-backup')) return;
 const section = document.createElement('section');
 section.id = 'somiam-backup';
 section.style.cssText = 'display:block;width:100%;box-sizing:border-box;padding:18px;border-radius:16px;background:#f3f5ef;text-align:left;overflow-wrap:break-word;border-top:1px solid #d5dacb;margin-top:18px;padding-top:12px';
-section.innerHTML = 
+section.innerHTML = `
     <h3 style="margin:4px 0">Mes sauvegardes</h3>
     <p>Copie des données enregistrées et des choix locaux de cet appareil. Garde ce fichier privé.</p>
     <div style="display:flex;flex-wrap:wrap;gap:10px">
@@ -15,7 +15,7 @@ section.innerHTML =
     </div>
     <input type="file" accept=".json,application/json" hidden>
     <p role="status" style="white-space:pre-line;overflow-wrap:anywhere"></p>
-    <a hidden style="color:#234832;text-decoration:underline;font-weight:bold">Télécharger ma sauvegarde</a>;
+<a hidden style="color:#234832;text-decoration:underline;font-weight:bold">Télécharger ma sauvegarde</a>`;
 panel.appendChild(section);
 const [create, check] = section.querySelectorAll('button');
 const input = section.querySelector('input'), link = section.querySelector('a');
@@ -48,7 +48,7 @@ async function read(name,id) {
 const rows = [];
 let total;
 do {
-const q = new URLSearchParams({[field(name)]:'eq.'+id,order||'id',
+const q = new URLSearchParams({[field(name)]:'eq.'+id,order:order[name]||'id',
 limit:'250',offset:String(rows.length)});
 const r = await fetch(base+'/rest/v1/somiam_'+name+'?'+q,{
 method:'GET',cache:'no-store',redirect:'error',
@@ -56,7 +56,7 @@ headers:{apikey,Authorization:'Bearer '+auth.access_token,Prefer:'count=exact'},
 signal:AbortSignal.timeout(30000)
 });
 if (r.status===401) throw Error('Session expirée. Reconnecte-toi.');
-const range = r.headers.get('content-range')?.match(/^(?:(\d+)-(\d+)|*)/(\d+)$/);
+const range = r.headers.get('content-range')?.match(/^(?:(\d+)-(\d+)|\*)\/(\d+)$/);
 if (!r.ok || !range) throw Error('Lecture impossible pour '+name+' ('+r.status+').');
 const batch = await r.json();
 const count = Number(range[3]);
@@ -140,7 +140,7 @@ return ()=>{status.textContent='Fichier vérifié · '+summary+'\nAucune donnée
 };
 const box=document.createElement('div');
 box.style.cssText='display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:16px';
-box.innerHTML=
+box.innerHTML=`
     <button type="button" style="background:#f9e3da;color:#422d21">Restaurer une sauvegarde</button>
     <input type="file" accept=".json,application/json" hidden>
     <div hidden>
@@ -155,7 +155,7 @@ box.innerHTML=
       <button type="button" disabled style="width:100%;margin-top:12px;background:#823e25;color:white">3. Confirmer la restauration</button>
       <button type="button" style="width:100%;margin-top:8px">Annuler</button>
     </div>
-    <p role="status" style="white-space:pre-line;overflow-wrap:anywhere"></p>;
+   <p role="status" style="white-space:pre-line;overflow-wrap:anywhere"></p>`;
 section.append(box);
 const [start,apply,cancel]=box.querySelectorAll('button'), [source,safety]=box.querySelectorAll('input');
 const preview=box.querySelector('div'), download=box.querySelector('a'), note=box.querySelector('[role=status]');
