@@ -97,7 +97,7 @@ $('saveCart').onclick=async()=>{
  const lines=[];
  cats.forEach(c=>rows(c).forEach(p=>{let r=items.get(p.id);if(r)lines.push({id:r.id,user_id:owner(),product_id:p.id,list_id:list.id,name:storedName(p),quantity:r.quantity,unit:p.unit,category_name:c.name,display_order:lines.length})}));
  await put('categories',cats.map(({id,user_id,name,display_order})=>({id,user_id,name,display_order})));
- await put('products',products.map(({id,user_id,category_id,name,unit,usual_quantity,active,display_order,pack_size,pack_unit})=>({id,user_id,category_id,name,unit,usual_quantity,active,display_order,pack_size:pack_size??null,pack_unit:pack_unit??null})));
+ await put('products',products.map(({id,user_id,category_id,name,unit,usual_quantity,active,display_order,pack_size,pack_unit,quantity_per_person})=>({id,user_id,category_id,name,unit,usual_quantity,active,display_order,pack_size:pack_size??null,pack_unit:pack_unit??null,quantity_per_person:quantity_per_person??null})));
  await put('shopping_lists',[list]);await put('shopping_items',lines);
  try{localStorage.setItem(lastKey(),list.shopping_date)}catch{}
  modified=false;message('Catalogue et liste enregistrés.');
@@ -131,10 +131,13 @@ function edit(p){
  const raw=prompt('Contenu d’un emballage (laisser vide si aucun conditionnement)',p.pack_size??'');
  if(raw===null)return;
 
- let pack_size=null,pack_unit=null;
+ let pack_size=null;
+ let pack_unit=null;
+ let quantity_per_person=null;
 
  if(raw.trim()!==''){
   pack_size=Number(raw.replace(',','.'));
+
   if(!Number.isFinite(pack_size)||pack_size<=0){
    alert('Indique une quantité supérieure à zéro.');
    return;
@@ -142,15 +145,40 @@ function edit(p){
 
   const type=prompt('Unité du contenu : portions, g ou ml',p.pack_unit||'portions');
   if(type===null)return;
+
   pack_unit=type.trim().toLowerCase();
 
   if(!['portions','g','ml'].includes(pack_unit)){
    alert('Choisis portions, g ou ml.');
    return;
   }
+
+  const consumption=prompt(
+   'Quantité consommée par personne ('+pack_unit+') · laisser vide si variable',
+   p.quantity_per_person??''
+  );
+
+  if(consumption===null)return;
+
+  if(consumption.trim()!==''){
+   quantity_per_person=Number(consumption.replace(',','.'));
+
+   if(!Number.isFinite(quantity_per_person)||quantity_per_person<=0){
+    alert('Indique une quantité supérieure à zéro.');
+    return;
+   }
+  }
  }
 
- Object.assign(p,{name,usual_quantity:q,unit,pack_size,pack_unit});
+ Object.assign(p,{
+  name,
+  usual_quantity:q,
+  unit,
+  pack_size,
+  pack_unit,
+  quantity_per_person
+ });
+
  change();
  draw();
 }
