@@ -362,15 +362,55 @@ $('prepare').onclick=()=>window.dimanche.open(get,next(profile.shopping_day||1),
  // Ancienne liste : reconnaître uniquement un détail généré identique.
  if(extra&&!suggestions.has(p.id)&&notes.get(p.id)===extra)notes.delete(p.id);
  const old=suggestions.get(p.id);
- if(r.pieces){
- const auto=typeof old==='string'?Number(p.usual_quantity)||1:old?.pieces;
- if(items.has(p.id)&&((old?.removed&&qty(p)===0)||(qty(p)>0&&qty(p)===auto&&auto!==r.quantity)))setQty(p,r.quantity);
- suggestions.set(p.id,{pieces:r.quantity,text:extra})
- }else suggestions.set(p.id,help);
- if(!items.has(p.id)){
- setQty(p,r.quantity||Number(p.usual_quantity)||1);added++;
- 
+
+let autoQty=r.quantity||null;
+let calculated=false;
+let packText='';
+
+const pack=Number(p.pack_size);
+
+if(pack>0&&p.pack_unit==='portions'&&!r.boxes){
+
+ const need=r.pieces
+  ?Number(r.quantity||0)
+  :r.details.size===0
+   ?Number(r.portions||0)
+   :0;
+
+ if(need>0){
+  autoQty=Math.ceil(need/pack);
+  calculated=true;
+  packText=need+' portions nécessaires · '+
+   pack+' par emballage · '+
+   autoQty+' à acheter';
  }
+}
+
+if(r.pieces||calculated){
+ const auto=typeof old==='string'
+  ?Number(p.usual_quantity)||1
+  :old?.pieces;
+
+ if(items.has(p.id)&&(
+  (old?.removed&&qty(p)===0)||
+  (qty(p)>0&&qty(p)===auto&&auto!==autoQty)
+ )){
+  setQty(p,autoQty);
+ }
+
+ suggestions.set(p.id,{
+  pieces:autoQty,
+  text:[packText,extra].filter(Boolean).join(' · ')
+ });
+
+}else{
+ suggestions.set(p.id,help);
+}
+
+if(!items.has(p.id)){
+ setQty(p,autoQty||Number(p.usual_quantity)||1);
+ added++;
+}
  }
  for(const [id,old] of suggestions){
  if(!old?.pieces||old.removed||rows.some(r=>norm(r.name)===norm(products.find(p=>p.id===id)?.name)))continue;
