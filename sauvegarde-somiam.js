@@ -5,7 +5,18 @@
   if (!panel || document.getElementById('somiam-backup')) return;
   const section = document.createElement('section');
   section.id = 'somiam-backup';
-  section.style.cssText = 'border-top:1px solid #d5dacb;margin-top:18px;padding-top:12px';
+  section.style.cssText = `
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  border-top: 1px solid #d5dacb;
+  margin-top: 20px;
+  padding: 18px;
+  border-radius: 16px;
+  background: #f3f5ef;
+  text-align: left;
+  overflow-wrap: break-word;
+`;
   section.innerHTML = `
     <h3 style="margin:4px 0">Mes sauvegardes</h3>
     <p>Copie des données enregistrées et des choix locaux de cet appareil. Garde ce fichier privé.</p>
