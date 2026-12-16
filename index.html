@@ -91,4 +91,35 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="js/tableau.js?v=78"></script>
 <script src="js/connexion.js?v=78"></script>
+<script>
+(() => {
+  const accueil = document.getElementById('home');
+
+  function ouvrir() {
+    if (accueil.hidden || document.querySelector('dialog[open]')) return;
+
+    const cible = {
+      '#preparer': 'prepare',
+      '#courses': 'shopping'
+    }[location.hash];
+
+    if (!cible) return;
+
+    history.replaceState(
+      history.state, '',
+      location.pathname + location.search
+    );
+
+    document.getElementById(cible).click();
+  }
+
+  new MutationObserver(ouvrir).observe(accueil, {
+    attributes: true,
+    attributeFilter: ['hidden']
+  });
+
+  window.addEventListener('hashchange', ouvrir);
+  ouvrir();
+})();
+</script>
 </body></html>
