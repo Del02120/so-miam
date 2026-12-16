@@ -13,6 +13,22 @@ async function write(table,body,filter='',merge=false){
  if(rows.length!==(Array.isArray(body)?body.length:1))throw Error('Le tableau a changé. Actualise-le.');
 }
 const patch=(t,r,b)=>write(t,b,'?owner_id=eq.'+uid()+'&id=eq.'+r.id+'&'+(t===board?'processed=eq.false':'decision=eq.pending'));
+ async function deleteProcessed(t,r){
+ const filter='?owner_id=eq.'+uid()+'&id=eq.'+r.id+'&'+
+ (t===board?'processed=eq.true':'decision=in.(accepted,refused)');
+ const response=await fetch(base+root+t+filter,{
+  method:'DELETE',
+  headers:{
+   apikey,
+   Authorization:'Bearer '+auth.access_token,
+   Prefer:'return=representation'
+  },
+  redirect:'error'
+ });
+ if(!response.ok)throw Error('Suppression impossible.');
+ const rows=await response.json();
+ if(rows.length!==1)throw Error('Demande non supprimée. Actualise le tableau.');
+}
 const person=el(document.body,'div');person.id='memberBoard';person.hidden=true;
 const box=(p,c='')=>{let b=el(p,'div');b.className=c;return b};
 const btn=(p,t,f,c='')=>{const b=el(p,'button',t);b.type='button';b.onclick=f;b.className=c;return b};
@@ -109,7 +125,16 @@ function open(date,after){
     },ok?'green':'')
    }
    const history=el(area,'details');el(history,'summary','Demandes traitées');
-   for(const r of [...products.filter(x=>x.processed),...requests.filter(x=>x.decision!=='pending')])item(history,r,people)
+  for(const r of [...products.filter(x=>x.processed),...requests.filter(x=>x.decision!=='pending')]){
+ const c=item(history,r,people);
+ const bar=box(c,'tbline');
+ bar.style.justifyContent='flex-end';
+ action(bar,'🗑️ Supprimer',async()=>{
+  if(!confirm('Supprimer définitivement cette demande de l’historique ?'))return;
+  await deleteProcessed(r.product_name?board:presence,r);
+  c.remove();
+ },'');
+}
   }catch{if(v===turn){area.replaceChildren();el(area,'p','Lecture impossible. Actualise le tableau dans un instant.')}}
  }
  return refresh()
