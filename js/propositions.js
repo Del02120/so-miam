@@ -107,6 +107,14 @@ function group(meals){
  for(const article of combo||[aliases.find(([re])=>re.test(norm(name)))?.[1]||name]){
  const id=norm(article),row=map.get(id)||{name:article,dates:new Set(),details:new Map()};
  row.dates.add(m.d+'-'+m.j);
+  row.needs??=[];
+row.needs.push({
+ raw,
+ count:f.count,
+ recipe:f.recipe,
+ combo:!!combo,
+ optional:f.text.startsWith('?')
+});
  if(!f.recipe&&['yaourts','yaourt eve','activia','compotes','fruits'].includes(id)){
  const pieces=Number(raw.match(/^(\d+)\s+(?!g\b|ml\b|kg\b)/i)?.[1]||1)*f.count;
  row.quantity=(row.quantity||0)+pieces;
