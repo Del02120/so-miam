@@ -371,6 +371,71 @@ $('shopping').onclick=()=>{
  try{const last=localStorage.getItem(lastKey());if(last&&last>=next(new Date().getDay()))date=last}catch{}
  shop.showModal();load(date)
 };
+ function calculatePack(p,r){
+ const pack=Number(p.pack_size);
+ const unit=p.pack_unit;
+ const perPerson=Number(p.quantity_per_person)||0;
+
+ if(!(pack>0)||!unit||r.boxes||!r.needs?.length)return null;
+
+ let total=0;
+
+ for(const f of r.needs){
+  if(f.optional)return null;
+
+  const raw=f.raw.trim();
+
+  const match=raw.match(
+   /^(½|\d+(?:[.,]\d+)?)\s+(?:(kg|g|ml|cl|l)(?=\s|$)\s*)?/i
+  );
+
+  if(match&&!f.combo){
+   let amount=match[1]==='½'?0.5:Number(match[1].replace(',','.'));
+   let sourceUnit=match[2]?.toLowerCase()||'portions';
+
+   const rest=raw.slice(match[0].length).trim();
+
+   if(/^(à\s+\d|\/|cubes?\b|pincées?\b|c\.\s)/i.test(rest))return null;
+
+   if(sourceUnit==='kg'){
+    amount*=1000;
+    sourceUnit='g';
+   }
+
+   if(sourceUnit==='l'){
+    amount*=1000;
+    sourceUnit='ml';
+   }
+
+   if(sourceUnit==='cl'){
+    amount*=10;
+    sourceUnit='ml';
+   }
+
+   if(sourceUnit!==unit)return null;
+
+   total+=amount*(f.recipe?1:f.count);
+
+  }else{
+   if(f.recipe)return null;
+
+   if(perPerson>0){
+    total+=perPerson*f.count;
+   }else if(unit==='portions'&&r.pieces){
+    total+=f.count;
+   }else{
+    return null;
+   }
+  }
+ }
+
+ if(!(total>0))return null;
+
+ return {
+  total,
+  quantity:Math.ceil(total/pack)
+ };
+}
 $('prepare').onclick=()=>window.dimanche.open(get,next(profile.shopping_day||1),async(date,rows)=>{
  shop.showModal();await load(date);if(!ready)return;
  const norm=window.dimanche.norm,paused=[];
