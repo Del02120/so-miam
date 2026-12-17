@@ -5,6 +5,8 @@ const add=(d,n)=>new Date(Date.parse(d)+86400000*n).toISOString().slice(0,10);
 const days=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/86400000);
 const norm=s=>String(s||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll("'",'’');
 const fr=d=>new Date(d+'T12:00:00').toLocaleDateString('fr-FR',{weekday:'short',day:'numeric',month:'short'});
+const debut=anchor=>anchor==='2027-01-04'?'2026-12-21':anchor;
+function rang(anchor,d,n){return ((Math.floor(days(anchor,d)/7)%n)+n)%n}
 async function plan(get,a,b,first,last){
  const range='meal_date=gte.'+a+'&meal_date=lte.'+b;
  const [cycles,profiles,rows,changes,events,{db}]=await Promise.all([
@@ -20,7 +22,7 @@ async function plan(get,a,b,first,last){
  const anchor=tables.familial.c.start_date;
  const result=[];
  for(let d=a;d<=b;d=add(d,1)){
- const day=new Date(d).getUTCDay()||7,week=1+Math.floor(days(anchor,d)/7)%tables.familial.c.weeks_count;
+ const day=new Date(d).getUTCDay()||7,week=1+rang(anchor,d,tables.familial.c.weeks_count);
  for(let j=d===a?first:0;j<=(d===b?last:2);j++){
  const slot=slots[j],k=d+'-'+slot,ev=events[k],match=x=>x.meal_date===d&&x.meal_type===slot;
  const ingredients=type=>{
@@ -56,7 +58,7 @@ async function plan(get,a,b,first,last){
  }else if(j){
  const unknown=profiles.filter(p=>status(p)==='variable');
  if(unknown.length)warnings.push('Présences à préciser · '+unknown.map(p=>p.name).join(', '));
- if(d<anchor)warnings.push('Rotation familiale à partir du '+fr(anchor));
+ if(d<debut(anchor))warnings.push('Rotation familiale à partir du '+fr(debut(anchor)));
  else if(people.length){
  info.push('Famille · '+people.map(p=>p.name).join(', '));
  const rules=JSON.parse(tables.familial.data.find(x=>x.week_number===week&&x.notes)?.notes||'{}');
@@ -273,17 +275,17 @@ function open(get,date,merge){
  if(ticket!==revision)return;
  anchor=cycles.find(c=>c.menu_type==='familial')?.start_date;
  if(!anchor)throw Error('Vérifie le menu familial.');
- if(initial&&a.value<anchor){
- const delta=days(a.value,anchor);
- a.value=anchor;b.value=add(anchor,7);trip.value=add(date,delta);compact()
+ if(initial&&a.value<debut(anchor)){
+ const delta=days(a.value,debut(anchor));
+ a.value=debut(anchor);b.value=add(a.value,7);trip.value=add(date,delta);compact()
  }
  initial=false
  }
  const start=monday(a.value),offset=Math.floor(days(anchor,start)/7);
- weekName.textContent=offset<0?'Avant le cycle familial':'Semaine '+(offset%4+1)+' sur 4';
+ weekName.textContent=start<debut(anchor)?'Avant le cycle familial':offset<0?(start==='2026-12-21'?'Semaine de Noël':'Semaine du Nouvel An'):'Semaine '+(offset%4+1)+' sur 4';
  period.textContent=fr(start)+' – '+fr(add(start,6));
- prev.disabled=start<=anchor;
- pres.disabled=offset<0;menus.disabled=false;
+ prev.disabled=start<=debut(anchor);
+ pres.disabled=start<debut(anchor);menus.disabled=false;
  const data=await plan(get,a.value,b.value,x.selectedIndex,y.selectedIndex);
  if(ticket!==revision||!dlg.open)return;
  meals=data;preview();go.textContent='Préparer ma liste';go.disabled=false

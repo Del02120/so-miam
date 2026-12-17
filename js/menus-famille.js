@@ -43,6 +43,9 @@ const iso=t=>[t.getFullYear(),String(t.getMonth()+1).padStart(2,'0'),String(t.ge
 function plus(d,n){let t=new Date(d+'T12:00:00');t.setDate(t.getDate()+n);return iso(t)}
 const label=d=>d.split('-').reverse().join('/');
 const slot=i=>i%2?'soir':'midi',when=i=>plus(monday,Math.floor(i/2));
+// Les fêtes précèdent la rotation ordinaire sans déplacer la semaine 1.
+function debut(){return cycle.start_date==='2027-01-04'?'2026-12-21':cycle.start_date}
+function fetes(){return monday>=debut()&&monday<cycle.start_date}
 function week(d,anchor){return ((Math.round((Date.parse(d)-Date.parse(anchor))/604800000)%4)+4)%4}
 const read=(table,q)=>request(prefix+table+'?user_id=eq.'+uid()+'&'+q);
 async function put(table,key,data){
@@ -74,7 +77,7 @@ function openFamily(showPresence,target){
  if(found.length!==1||found[0].weeks_count!==4)throw Error('Cycle à vérifier.');
  cycle=found[0];
  const now=new Date(),date=target||plus(iso(now),1-now.getDay());
- const start=date<cycle.start_date?cycle.start_date:date;
+ const start=date<debut()?debut():date;
  await load(start);if(showPresence)presence()
  })
 }
@@ -157,7 +160,7 @@ function getMeal(i){
 function editMeal(i){
  inside=true;openedDay=Math.floor(i/2);clear(label(when(i))+' · '+slot(i)+' · Un aliment par ligne. Les desserts sont ajoutés à part.');
  const {type,meal}=getMeal(i),mode=el(area,'select'),input=el(area,'textarea');
- mode.add(new Option('Cette semaine','once'));mode.add(new Option('Semaine type','all'));
+ mode.add(new Option('Cette semaine','once'));if(!fetes())mode.add(new Option('Semaine type','all'));
  const source=()=>mode.value==='all'?type:meal;
  const reset=()=>input.value=source().ingredients.map(a=>a.text).join('\n');reset();mode.onchange=reset;
  const bar=row(area);
@@ -210,7 +213,7 @@ function holidays(){
  }
  const dates=row(area);
  function calendar(t,value){
-   const d=el(el(dates,'label',t),'input');d.type='date';d.min=cycle.start_date;d.value=value;return d
+   const d=el(el(dates,'label',t),'input');d.type='date';d.min=debut();d.value=value;return d
  }
  const from=calendar('Du',monday),to=calendar('Au',plus(monday,6));
  const weekends=el(el(area,'label','Inclure les samedis et dimanches'),'input');weekends.type='checkbox';weekends.checked=true;
@@ -219,7 +222,7 @@ function holidays(){
    const guests=chosen.filter(x=>x.c.checked).map(x=>x.p);
    if(!guests.length)throw Error('Choisis au moins une personne.');
    const a=from.value,b=to.value;
-   if(!a||!b||a<cycle.start_date||b<a)throw Error('Vérifie les dates à partir du '+label(cycle.start_date)+'.');
+   if(!a||!b||a<debut()||b<a)throw Error('Vérifie les dates à partir du '+label(debut())+'.');
    if(b>plus(a,365))throw Error('Sélectionne une période d’un an maximum.');
    const rows=[];
    for(let d=a;d<=b;d=plus(d,1)){
@@ -293,8 +296,8 @@ function composeLunch(i){
 }
 
 function draw(){
- inside=false;title.textContent='Menu familial';clear('Semaine '+(offset+1)+' sur 4');
- const bar=row(area);btn(bar,'‹',()=>run(()=>load(plus(monday,-7)))).disabled=monday<=cycle.start_date;
+ inside=false;title.textContent='Menu familial';clear(fetes()?(monday==='2026-12-21'?'Semaine de Noël':'Semaine du Nouvel An')+' · Les modifications de repas restent limitées à cette semaine.':'Semaine '+(offset+1)+' sur 4');
+ const bar=row(area);btn(bar,'‹',()=>run(()=>load(plus(monday,-7)))).disabled=monday<=debut();
  el(bar,'strong',label(monday)+' – '+label(plus(monday,6)));btn(bar,'›',()=>run(()=>load(plus(monday,7))));
  btn(bar,'Présences',presence);btn(bar,'Vacances',holidays);
  if(window.tableau)btn(bar,'Partager la semaine',()=>window.tableau.publish(Array.from({length:14},(_,i)=>{
