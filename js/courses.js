@@ -455,31 +455,11 @@ $('prepare').onclick=()=>window.dimanche.open(get,next(profile.shopping_day||1),
  // Ancienne liste : reconnaître uniquement un détail généré identique.
  if(extra&&!suggestions.has(p.id)&&notes.get(p.id)===extra)notes.delete(p.id);
  const old=suggestions.get(p.id);
+const result=calculatePack(p,r);
 
-let autoQty=r.quantity||null;
-let calculated=false;
-let packText='';
+let autoQty=result?.quantity||r.quantity||null;
 
-const pack=Number(p.pack_size);
-
-if(pack>0&&p.pack_unit==='portions'&&!r.boxes){
-
- const need=r.pieces
-  ?Number(r.quantity||0)
-  :r.details.size===0
-   ?Number(r.portions||0)
-   :0;
-
- if(need>0){
-  autoQty=Math.ceil(need/pack);
-  calculated=true;
-  packText=need+' portions nécessaires · '+
-   pack+' par emballage · '+
-   autoQty+' à acheter';
- }
-}
-
-if(r.pieces||calculated){
+if(r.pieces||result){
  const auto=typeof old==='string'
   ?Number(p.usual_quantity)||1
   :old?.pieces;
@@ -491,9 +471,19 @@ if(r.pieces||calculated){
   setQty(p,autoQty);
  }
 
+ const text=result
+  ?[
+   r.dates.size+' repas',
+   result.total.toLocaleString('fr-FR')+' '+p.pack_unit+' nécessaires',
+   p.pack_size+' '+p.pack_unit+' par emballage',
+   autoQty+' '+p.unit+' à acheter',
+   extra
+  ].filter(Boolean).join(' · ')
+  :extra;
+
  suggestions.set(p.id,{
   pieces:autoQty,
-  text:[packText,extra].filter(Boolean).join(' · ')
+  text
  });
 
 }else{
