@@ -174,7 +174,85 @@ async function enter(){
   });
   input.onkeydown=e=>{if(e.key==='Enter')add.click()};
   el(cart,'small','Les demandes de courses sont visibles par toute la famille reliée.');
-  for(const r of products)item(cart,r);
+  for(const r of products){
+ const card=item(cart,r);
+
+ if(!r.processed&&r.author_id===uid()){
+
+  const buttons=box(card,'tbline');
+  buttons.style.justifyContent='flex-end';
+
+  action(buttons,'✏️ Modifier',async()=>{
+   const value=prompt('Modifier le produit',r.product_name);
+
+   if(value===null)return;
+
+   const name=value.trim();
+
+   if(!name||name.length>100)
+    throw Error('Indique un nom de produit valide.');
+
+   if(name===r.product_name)return;
+
+   if(products.some(x=>
+    x.id!==r.id&&!x.processed&&
+    x.author_id===uid()&&
+    x.product_name.toLowerCase()===name.toLowerCase()
+   ))throw Error('Ce produit est déjà demandé.');
+
+   const response=await fetch(
+    base+'/rest/v1/rpc/somiam_modifier_produit',
+    {
+     method:'POST',
+     headers:{
+      apikey,
+      Authorization:'Bearer '+auth.access_token,
+      'Content-Type':'application/json'
+     },
+     body:JSON.stringify({
+      p_id:String(r.id),
+      p_name:name
+     })
+    }
+   );
+
+   if(!response.ok||await response.json()!==true)
+    throw Error('Modification impossible. Actualise le tableau.');
+
+   await enter();
+  },'');
+
+  action(buttons,'🗑️ Supprimer',async()=>{
+
+   if(!confirm('Supprimer cette demande de produit ?'))return;
+
+   const filter='?owner_id=eq.'+encodeURIComponent(id)+
+    '&id=eq.'+encodeURIComponent(r.id)+
+    '&author_id=eq.'+encodeURIComponent(uid())+
+    '&processed=eq.false';
+
+   const response=await fetch(base+root+board+filter,{
+    method:'DELETE',
+    headers:{
+     apikey,
+     Authorization:'Bearer '+auth.access_token,
+     Prefer:'return=representation'
+    }
+   });
+
+   if(!response.ok)
+    throw Error('Suppression impossible.');
+
+   const rows=await response.json();
+
+   if(rows.length!==1)
+    throw Error('Demande non supprimée. Actualise le tableau.');
+
+   await enter();
+  },'');
+
+ }
+}
   menus(body,meals);
   const panel=box(body,'block peach');el(panel,'h2','Mes présences');
   el(panel,'p','Le planning change après validation uniquement.');
