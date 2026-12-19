@@ -294,12 +294,69 @@ function composeLunch(i){
  }
  render()
 }
+ 
+function weeklyOverview(){
+ inside=true;
+ title.textContent='Vue semaine';
+ clear('');
 
+ const bar=row(area);
+
+ btn(bar,'‹',()=>run(async()=>{
+  await load(plus(monday,-7));
+  weeklyOverview();
+ })).disabled=monday<=debut();
+
+ el(bar,'strong',label(monday)+' – '+label(plus(monday,6)));
+
+ btn(bar,'›',()=>run(async()=>{
+  await load(plus(monday,7));
+  weeklyOverview();
+ }));
+
+ for(let j=0;j<7;j++){
+  const card=el(area,'div');
+
+  card.style.cssText='background:white;border-radius:15px;padding:12px 15px;margin:9px 0;';
+
+  const date=new Date(plus(monday,j)+'T12:00:00');
+
+  const heading=el(card,'h3',
+   days[j]+' '+date.toLocaleDateString('fr-FR',{
+    day:'numeric',
+    month:'long'
+   })
+  );
+
+  heading.style.cssText='color:#395939;font-size:16px;margin:0 0 8px;';
+
+  for(const i of [j*2,j*2+1]){
+   const event=invites[when(i)+'-'+slot(i)];
+
+   const dishes=event?.plan
+    ?event.dishes.map(d=>d.name)
+    :event
+     ?event.lines
+     :getMeal(i).meal.ingredients.map(a=>a.text);
+
+   const line=el(card,'p');
+   line.style.cssText='margin:5px 0;line-height:1.5;';
+
+   el(line,'strong',i%2?'Soir : ':'Midi : ');
+
+   el(line,'span',
+    dishes.filter(Boolean).join(' · ')||'Aucun plat prévu'
+   );
+  }
+ }
+}
 function draw(){
  inside=false;title.textContent='Menu familial';clear(fetes()?(monday==='2026-12-21'?'Semaine de Noël':'Semaine du Nouvel An')+' · Les modifications de repas restent limitées à cette semaine.':'Semaine '+(offset+1)+' sur 4');
  const bar=row(area);btn(bar,'‹',()=>run(()=>load(plus(monday,-7)))).disabled=monday<=debut();
  el(bar,'strong',label(monday)+' – '+label(plus(monday,6)));btn(bar,'›',()=>run(()=>load(plus(monday,7))));
- btn(bar,'Présences',presence);btn(bar,'Vacances',holidays);
+ btn(bar,'Vue semaine',weeklyOverview);
+btn(bar,'Présences',presence);
+btn(bar,'Vacances',holidays);
  if(window.tableau)btn(bar,'Partager la semaine',()=>window.tableau.publish(Array.from({length:14},(_,i)=>{
    const meal_date=when(i),meal_type=slot(i),event=invites[meal_date+'-'+meal_type];
    const diners=profiles.filter(p=>status(p,i)==='present');
