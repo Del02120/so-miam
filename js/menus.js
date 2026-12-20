@@ -62,7 +62,38 @@ const dayOf=i=>date(start,Math.floor(i/3));
 const parts=t=>t.split('\n').map(s=>s.trim()).filter(Boolean);
 const textOf=r=>(r.ingredients||[]).map(x=>x.text).join('\n')||r.meal_name||'';
 function values(text){const lines=parts(text);return {meal_name:lines.join(' · '),ingredients:lines.map(text=>({text}))}}
-function effective(i){if(receptionAt(i)?.personal)return "";return exceptions[i]&&exceptions[i].notes!=='inherit'?textOf(exceptions[i]):textOf(baseMeals[i])}
+let personalProfile=null,personalPresence=[];
+
+function presenceMessage(i){
+ const slot=slots[i%3];
+ if(!personalProfile||slot==='matin')return '';
+
+ const entry=personalPresence.find(
+  r=>r.meal_date===dayOf(i)&&r.meal_type===slot
+ );
+
+ const usual=personalProfile.usual_presence?.[
+  (Math.floor(i/3)+1)+'_'+slot
+ ];
+
+ const status=entry?.status||
+  (usual==='present'?'menu_personnel':usual);
+
+ if(!status||status==='menu_personnel'||status==='variable')return '';
+ if(status==='present')return 'Repas familial';
+ if(status==='absent')return 'Aucun repas prévu · Absente';
+
+ return (typeof states!=='undefined'&&states[status])||
+  'Repas à l’extérieur';
+}
+
+function effective(i){
+ if(receptionAt(i)?.personal||presenceMessage(i))return '';
+
+ return exceptions[i]&&exceptions[i].notes!=='inherit'
+  ?textOf(exceptions[i])
+  :textOf(baseMeals[i]);
+}
 function button(parent,text,action,green=false){const b=element(parent,'button',text);if(green)b.className='green';b.onclick=action;return b}
 function group(parent){const g=element(parent,'div');g.className='actions';return g}
 async function run(fn){
@@ -81,10 +112,38 @@ const saveTemplates=rows=>write('templates','cycle_id,week_number,day_number,mea
 let invites={};
 const receptionAt=i=>invites[dayOf(i)+'-'+slots[i%3]];
 async function weekly(target){
- const upcoming=await window.receptions.week(target,date(target,6));
- const rows=await read('exceptions','menu_type=eq.personnel&meal_date=gte.'+target+'&meal_date=lte.'+date(target,6));
- const ex={};for(const r of rows){for(let i=0;i<21;i++)if(date(target,Math.floor(i/3))===r.meal_date&&slots[i%3]===r.meal_type)ex[i]=r}
- invites=upcoming;exceptions=ex;start=target;draw();
+ const range='meal_date=gte.'+target+
+  '&meal_date=lte.'+date(target,6);
+
+ const [upcoming,rows,people,presence]=await Promise.all([
+  window.receptions.week(target,date(target,6)),
+  read('exceptions','menu_type=eq.personnel&'+range),
+  request('/rest/v1/somiam_profiles?user_id=eq.'+uid()+'&active=eq.true&personal_menu=eq.true'),
+  request('/rest/v1/somiam_presence?user_id=eq.'+uid()+'&'+range)
+ ]);
+
+ if(people.length>1)throw Error(
+  'Plusieurs profils avec menu personnel : à vérifier.'
+ );
+
+ personalProfile=people[0]||null;
+
+ personalPresence=presence.filter(
+  r=>r.profile_id===personalProfile?.id
+ );
+
+ const ex={};
+ for(const r of rows){
+  for(let i=0;i<21;i++){
+   if(date(target,Math.floor(i/3))===r.meal_date&&
+    slots[i%3]===r.meal_type)ex[i]=r;
+  }
+ }
+
+ invites=upcoming;
+ exceptions=ex;
+ start=target;
+ draw();
 }
 async function load(){
  subpage=false;
@@ -204,7 +263,14 @@ function draw(){
  const heading=element(v,'div');heading.className='mealTitle';
  element(heading,'strong',title);
  if(receptionAt(i)?.personal){element(v,'p',(receptionAt(i).plan?'Repas familial · ':'Je reçois · ')+receptionAt(i).lines.join(' · '));return}
- const pen=button(heading,'',()=>{opened=j;edit(i)});
+ const message=presenceMessage(i);
+
+if(message){
+ element(v,'p',message);
+ return;
+}
+
+const pen=button(heading,'',()=>{opened=j;edit(i)});
  pen.setAttribute('aria-label','Modifier · '+day+' · '+title);
  pen.title='Modifier le repas';
  pen.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l5-1L22 6l-4-4L4 16zM15 5l4 4"/></svg>';
