@@ -333,11 +333,25 @@ function weeklyOverview(){
   for(const i of [j*2,j*2+1]){
    const event=invites[when(i)+'-'+slot(i)];
 
-   const dishes=event?.plan
-    ?event.dishes.map(d=>d.name)
-    :event
-     ?event.lines
-     :getMeal(i).meal.ingredients.map(a=>a.text);
+      const event=invites[when(i)+'-'+slot(i)];
+
+   const diners=profiles.filter(
+    p=>status(p,i)==='present'
+   );
+
+   let dishes=[];
+
+   if(event?.plan){
+    dishes=event.dishes.map(d=>d.name);
+   }else if(event){
+    dishes=event.lines;
+   }else if(diners.length){
+    dishes=getMeal(i).meal.ingredients
+     .filter(a=>!a.for||diners.some(
+      p=>a.for.some(n=>same(p,n))
+     ))
+     .map(a=>a.text);
+   }
 
    const line=el(card,'p');
    line.style.cssText='margin:5px 0;line-height:1.5;';
@@ -354,7 +368,10 @@ function draw(){
  inside=false;title.textContent='Menu familial';clear(fetes()?(monday==='2026-12-21'?'Semaine de Noël':'Semaine du Nouvel An')+' · Les modifications de repas restent limitées à cette semaine.':'Semaine '+(offset+1)+' sur 4');
  const bar=row(area);btn(bar,'‹',()=>run(()=>load(plus(monday,-7)))).disabled=monday<=debut();
  el(bar,'strong',label(monday)+' – '+label(plus(monday,6)));btn(bar,'›',()=>run(()=>load(plus(monday,7))));
- btn(bar,'Vue semaine',weeklyOverview);
+ btn(bar,'Vue semaine',()=>run(async()=>{
+ await load(monday);
+ weeklyOverview();
+}));
 btn(bar,'Présences',presence);
 btn(bar,'Vacances',holidays);
  if(window.tableau)btn(bar,'Partager la semaine',()=>window.tableau.publish(Array.from({length:14},(_,i)=>{
