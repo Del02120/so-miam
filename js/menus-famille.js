@@ -333,8 +333,6 @@ function weeklyOverview(){
   for(const i of [j*2,j*2+1]){
    const event=invites[when(i)+'-'+slot(i)];
 
-      const event=invites[when(i)+'-'+slot(i)];
-
    const diners=profiles.filter(
     p=>status(p,i)==='present'
    );
